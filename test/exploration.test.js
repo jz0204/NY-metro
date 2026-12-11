@@ -1,0 +1,169 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { gunzipSync } from 'node:zlib'
+import { readFileSync } from 'node:fs'
+import { prepare, demoTrain, point, order } from '../src/network.js'
+import { Operation, vehicleSpec } from '../src/operation.js'
+import { platformAt, corridorAt } from '../src/railway.js'
+import { doorPositions } from '../src/walk.js'
+const unpack = (name) => JSON.parse(gunzipSync(readFileSync('public/' + name + '.gz')))
+const data = prepare(unpack('network'), unpack('railway'))
+function trainAt(id, line = '7', mode = 'ride') {
+  const p =
+    data.byLine[line].find((p) => p.direction === 'N' && p.stops.includes(id)) ??
+    data.byLine[line].find((p) => p.stops.includes(id))
+  const i = p.stops.indexOf(id)
+  const sim = new Operation({ train: demoTrain(p, i, 0), mode, at: 0 })
+  sim.reset(i)
+  return sim
+}
+function move(w, code, duration) {
+  w.keys.add(code)
+  for (let j = 0; j < Math.ceil(duration * 60); j++) w.update(1 / 60)
+  w.stop()
+}
+test('Every scheduled segment maps to a directional railway with a valid station layout', () => {
+  const mapped = new Set()
+  for (const p of data.patterns) {
+    const spec = vehicleSpec(p.line)
+    assert.equal(p.rail.platforms.length, p.stops.length)
+    for (let i = 0; i < p.stops.length; i++) {
+      const id = p.stops[i]
+      const pl = platformAt(p, i, spec)
+      assert.ok(pl.side === 1 || pl.side === -1)
+      assert.ok(pl.width >= 3.8 && pl.width <= 10.5)
+      const [x, y] = point(p, p.dist[i])
+      assert.ok(corridorAt(p, p.dist[i]))
+      const [, a, b] = data.stops[id]
+      assert.ok(Math.hypot(x - a, y - b) * 1.81 < 120, p.shape + '/' + id)
+      if (i) {
+        assert.ok(p.dist[i] - p.dist[i - 1] > 250)
+        mapped.add([p.line, p.stops[i - 1], id].join('/'))
+      }
+    }
+  }
+  assert.equal(mapped.size, 2076)
+})
+test('The 7 uses the island at Grand Central and side platform at Vernon Blvd', () => {
+  const s = trainAt('723')
+  assert.equal(s.walker.platform.side, -1)
+  assert.ok(s.walker.platform.island)
+  s.reset(s.p.stops.indexOf('721'))
+  assert.equal(s.walker.platform.side, 1)
+  assert.equal(s.walker.platform.island, false)
+})
+test('Walk behind the safety strip, board every car and leave in either direction', () => {
+  for (const id of ['723', '721', '716']) {
+    const t = trainAt(id)
+    const w = t.walker,
+      side = w.platform.side
+    assert.ok(w.placeOutside(true))
+    t.advance(14)
+    assert.ok(t.open && t.aligned)
+    for (let c = 0; c < t.spec.cars; c++) {
+      for (const door of doorPositions(t.spec)) {
+        w.z = door + c * t.spec.length
+        w.x = side * (w.platform.edge + 0.65)
+        w.face((-side * Math.PI) / 2)
+        move(w, 'KeyW', 0.83)
+        assert.equal(w.area, 'car')
+        assert.equal(w.car, c)
+        move(w, 'KeyS', 0.83)
+        assert.equal(w.area, 'platform')
+      }
+    }
+    assert.ok(w.board())
+    t.advance(12)
+    assert.ok(!t.open)
+    assert.ok(t.speed > 0)
+  }
+})
+test('A walking passenger cannot clip through a car wall or a closed door', () => {
+  const t = trainAt('723', '7', 'drive')
+  const w = t.walker
+  t.camera = 'Passenger'
+  t.doors()
+  t.advance(4)
+  w.face(-Math.PI / 2)
+  w.z = 2.32
+  move(w, 'KeyW', 1.6)
+  assert.equal(w.area, 'car')
+  assert.ok(w.x > -0.99)
+  assert.equal(w.placeOutside(), false)
+  w.placeInside()
+  w.z = 4.41
+  w.face(Math.PI / 2)
+  move(w, 'KeyW', 2)
+  assert.ok(w.x < 0.58)
+})
+test('Walk the stairs to both an elevated and underground mezzanine and back', () => {
+  for (const id of ['723', '721', '716', '712']) {
+    const t = trainAt(id),
+      w = t.walker
+    assert.ok(w.placeOutside(true))
+    const { side, edge } = w.platform
+    const hall = w.hall
+    w.x = side * (edge + hall.center)
+    w.z = hall.start - 1
+    const start = w.eyeHeight
+    w.face(Math.PI)
+    move(w, 'KeyW', 13)
+    assert.equal(w.area, 'stairs')
+    assert.ok(w.atExit)
+    assert.ok(Math.abs(w.eyeHeight - start - hall.height) < 0.05)
+    move(w, 'KeyS', 11)
+    assert.equal(w.area, 'platform')
+  }
+})
+test('No automatic or manual departure when the player is on a platform', () => {
+  const t = trainAt('721', '7', 'drive')
+  assert.ok(t.walker.placeOutside(true))
+  t.doors()
+  t.notch(5)
+  t.advance(17)
+  assert.equal(t.speed, 0)
+  assert.equal(t.door, 1)
+  t.walker.board()
+  t.doors()
+  t.advance(3)
+  t.notch(4)
+  t.advance(5)
+  assert.ok(t.speed > 3)
+})
+test('Aisle movement, seating and boarding work on all service types', () => {
+  for (const l of order) {
+    const t = trainAt(data.byLine[l][0].stops[0], l)
+    const w = t.walker,
+      z = w.z
+    w.face(0)
+    move(w, 'KeyW', 2)
+    assert.ok(z - w.z > 3)
+    w.seat()
+    assert.ok(w.sitting && w.eyeHeight < 2.45)
+    move(w, 'KeyS', 0.2)
+    assert.ok(!w.sitting && w.eyeHeight > 2.6)
+    assert.ok(w.placeOutside())
+    assert.equal(t.camera, 'Passenger')
+    t.switchMode()
+    assert.equal(t.camera, 'Cab')
+    assert.equal(t.mode, 'drive')
+    assert.equal(w.area, 'car')
+  }
+})
+test('Every stop and every destination has a decodable clip address', () => {
+  const clips = readFileSync('public/announcements.bin')
+  const len = clips.readUInt32LE(0),
+    idx = JSON.parse(clips.toString('utf8', 4, 4 + len))
+  for (const key of [
+    'stand',
+    'last',
+    'next',
+    'here',
+    ...Object.keys(data.stops),
+    ...data.patterns.map((p) => p.line + '-' + p.stops.at(-1)),
+  ]) {
+    const [start, size] = idx[key]
+    assert.ok(size > 900 && start + size <= clips.length - 4 - len)
+    assert.equal(clips.toString('ascii', 4 + len + start, 4 + len + start + 3), 'ID3')
+  }
+})

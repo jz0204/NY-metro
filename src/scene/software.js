@@ -1,0 +1,360 @@
+import {
+  BufferGeometry,
+  BufferAttribute,
+  CylinderGeometry,
+  SphereGeometry,
+  Mesh,
+  DynamicDrawUsage,
+  Frustum,
+  Matrix4,
+} from 'three'
+
+// SwiftShader is sensitive to the number of instances, even of very small
+// shapes. Flatten the static transforms and texture coordinates into a set of
+// mesh buffers shared by material, and bend the stationary geometry once.
+// Only trains are transformed each frame. No assets or scenes are replaced.
+const rods = {
+  rod: new CylinderGeometry(0.5, 0.5, 1, 7),
+  disk: new CylinderGeometry(0.5, 0.5, 1, 16),
+  dot: new SphereGeometry(0.5, 6, 4),
+}
+export const packedVertex = `
+  attribute vec4 surface;
+  attribute vec4 frameData;
+  attribute vec3 shade;
+  uniform highp sampler2D track;
+  uniform float distanceAlong, door, doorSide, power, opposing, otherLane;
+  varying vec3 coord, n, viewDir, tint;
+  varying vec2 texUV,across;
+  flat varying vec3 properties;
+  vec4 frame(int i){return texelFetch(track,ivec2(i%256,i/256),0);}
+  void main(){
+    vec3 p=position;
+    vec3 world=p;
+    n=normal;
+    across=frameData.zw;
+    bool train=surface.z>2.5&&surface.z<7.5;
+    if(train){
+      bool passing=surface.z>4.5;
+      if(passing){p.x=otherLane-p.x;p.z=-opposing-p.z;n.xz*=-1.;}
+      else p.z-=distanceAlong;
+      if(surface.w>1.5){
+        float a=-.65*power;
+        vec2 pivot=vec2(2.224,.249-distanceAlong);
+        mat2 rot=mat2(cos(a),sin(a),-sin(a),cos(a));
+        p.yz=pivot+rot*(p.yz-pivot);
+        n.yz=rot*n.yz;
+      }else if(p.x*doorSide>0.)p.z+=surface.w*door;
+      float s=(1024.-p.z)*.25;
+      vec4 f=mix(frame(int(s)),frame(int(s)+1),fract(s));
+      across=normalize(f.zw);
+      world=vec3(f.x+p.x*across.x,p.y,f.y+p.x*across.y);
+    }else{
+      p.xz=frameData.xy;
+    }
+    vec3 d=cameraPosition-world;
+    viewDir=vec3(dot(d.xz,across),d.y,dot(d.xz,vec2(-across.y,across.x)));
+    coord=vec3(p.xy,p.z+distanceAlong);
+    properties=surface.z>7.5?vec3(surface.xy,2.):surface.xyz;
+    tint=shade;
+    texUV=uv;
+    gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(-d),1.);
+  }
+`
+
+// The rail texture stores the centre and unit right vector every four metres.
+function project(data, x, z, t) {
+  const s = (1024 - z) * 0.25,
+    k = s | 0,
+    f = s - k,
+    i = k * 4
+  const r = data[i + 2] + f * (data[i + 6] - data[i + 2])
+  const b = data[i + 3] + f * (data[i + 7] - data[i + 3])
+  const l = 1 / Math.sqrt(r * r + b * b)
+  t[2] = r * l
+  t[3] = b * l
+  t[0] = data[i] + f * (data[i + 4] - data[i]) + x * t[2]
+  t[1] = data[i + 1] + f * (data[i + 5] - data[i + 1]) + x * t[3]
+}
+
+export function flatten(batch, shapes) {
+  const track = batch.view.uniforms.track.value.image.data
+  const groups = new Map()
+  for (const part of batch.items.values()) {
+    let g = groups.get(part.image)
+    if (!g) groups.set(part.image, (g = { parts: [], verts: 0, indices: 0, objects: 0 }))
+    const geo = rods[part.shape] || shapes[part.shape]
+    const verts = geo.attributes.position.count
+    const count = part.matrices.length
+    g.parts.push([part, geo])
+    g.verts += count * verts
+    g.indices += count * (geo.index?.count ?? verts)
+    g.objects += count
+  }
+  const t = [0, 0, 1, 0]
+  for (const [image, group] of groups) {
+    const geo = new BufferGeometry()
+    const array = (name, size) => {
+      const data = new Float32Array(group.verts * size)
+      geo.setAttribute(name, new BufferAttribute(data, size))
+      return data
+    }
+    const pos = array('position', 3),
+      normal = array('normal', 3),
+      uv = array('uv', 2)
+    const tint = array('shade', 3),
+      surface = array('surface', 4),
+      frame = array('frameData', 4)
+    const bounds = new Float32Array(7 * group.objects)
+    const Index = group.verts > 65534 ? Uint32Array : Uint16Array
+    const indices = new Index(group.indices)
+    let n = 0,
+      offset = 0,
+      entry = 0
+    for (const [{ matrices, colors, props, shape }, base] of group.parts) {
+      const { attributes } = base,
+        src = attributes.position.array
+      const nm = attributes.normal.array,
+        st = attributes.uv.array
+      const map = base.index?.array
+      const count = attributes.position.count,
+        triangles = map?.length ?? count
+      for (let i = 0; i < matrices.length; i++) {
+        const m = matrices[i].elements
+        const px = m[12],
+          py = m[13],
+          pz = m[14]
+        const sx = m[0] * m[0] + m[1] * m[1] + m[2] * m[2]
+        const sy = m[4] * m[4] + m[5] * m[5] + m[6] * m[6]
+        const sz = m[8] * m[8] + m[9] * m[9] + m[10] * m[10]
+        const k = i * 4,
+          c = colors[i],
+          g = props[k + 2],
+          still = g < 2.5
+        if (still) project(track, px, pz, t)
+        bounds[entry++] = still ? t[0] : px
+        bounds[entry++] = py
+        bounds[entry++] = still ? t[1] : pz
+        bounds[entry++] =
+          Math.sqrt(sx + sy + sz) * (shape === 'triangle' ? 1 : 0.545) + Math.abs(props[k + 3])
+        bounds[entry++] = g
+        bounds[entry++] = offset
+        bounds[entry++] = triangles
+        for (let j = 0; j < triangles; j++) indices[offset++] = n + (map ? map[j] : j)
+        const red = (c >> 16) / 255,
+          green = ((c >> 8) & 255) / 255,
+          blue = (c & 255) / 255
+        let scaleU = 1,
+          scaleV = 1,
+          steel = false
+        if (g > 7.5) {
+          scaleU = Math.max(1, Math.round(Math.sqrt(sx) / 13))
+          scaleV = Math.max(0.28, Math.sqrt(sy) / 13.1)
+        } else if (image === 'skin2') scaleV = Math.max(1, Math.round(Math.sqrt(sz) / 2.9))
+        else if ((image === 'skin3' || image === 'mat3') && sz > 9.61) steel = true
+        const repeat = steel ? Math.max(1, Math.round(Math.sqrt(sz) / 2)) : 1
+        for (let v = 0; v < count; v++, n++) {
+          const j = v * 3,
+            p = n * 3,
+            q = n * 4
+          const x = src[j],
+            y = src[j + 1],
+            z = src[j + 2]
+          const a = px + x * m[0] + y * m[4] + z * m[8],
+            b = py + x * m[1] + y * m[5] + z * m[9],
+            d = pz + x * m[2] + y * m[6] + z * m[10]
+          if (still) project(track, a, d, t)
+          pos[p] = still ? t[0] : a
+          pos[p + 1] = b
+          pos[p + 2] = still ? t[1] : d
+          frame[q] = a
+          frame[q + 1] = d
+          frame[q + 2] = still ? t[2] : 1
+          frame[q + 3] = still ? t[3] : 0
+          const ax = nm[j] / sx,
+            ay = nm[j + 1] / sy,
+            az = nm[j + 2] / sz
+          const nx = ax * m[0] + ay * m[4] + az * m[8]
+          const ny = ax * m[1] + ay * m[5] + az * m[9]
+          const nz = ax * m[2] + ay * m[6] + az * m[10]
+          const l = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz)
+          normal[p] = nx * l
+          normal[p + 1] = ny * l
+          normal[p + 2] = nz * l
+          uv[2 * n] = st[v * 2] * (steel && Math.abs(nm[j]) > 0.9 ? repeat : scaleU)
+          uv[2 * n + 1] = st[v * 2 + 1] * (steel && Math.abs(nm[j + 1]) > 0.99 ? repeat : scaleV)
+          tint[p] = red
+          tint[p + 1] = green
+          tint[p + 2] = blue
+          surface[q] = props[k]
+          surface[q + 1] = props[k + 1]
+          surface[q + 2] = g
+          surface[q + 3] = props[k + 3]
+        }
+      }
+    }
+    geo.setIndex(new BufferAttribute(indices.slice(), 1).setUsage(DynamicDrawUsage))
+    const mesh = new Mesh(geo, batch.view.mat(image))
+    mesh.frustumCulled = false
+    mesh.matrixAutoUpdate = false
+    mesh.stream = { bounds, indices, main: mesh.material, running: batch.view.motionMaterial(image) }
+    batch.meshes.push(mesh)
+    batch.view.scene.add(mesh)
+  }
+  batch.items.clear()
+}
+
+export class Visibility {
+  constructor() {
+    this.viewport = new Matrix4()
+    this.frustum = new Frustum()
+    this.sample = [0, 0, 0, 0]
+  }
+  prepare(view) {
+    const { camera, uniforms } = view
+    camera.updateMatrixWorld()
+    this.viewport.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    this.frustum.setFromProjectionMatrix(this.viewport)
+    this.frames = uniforms.track.value.image.data
+    this.d = uniforms.distanceAlong.value
+    this.other = uniforms.opposing.value
+    this.lane = uniforms.otherLane.value
+    this.eye = camera.position
+    this.skip = view.renderer.getPixelRatio() < 0.7 ? 0.00245 : 0.00083
+  }
+  select(batch, fast) {
+    if (!batch) return
+    const { frames, eye, sample: t } = this
+    const planes = this.frustum.planes
+    for (const mesh of batch.meshes) {
+      if (!mesh.visible || !mesh.stream) continue
+      const { bounds: b, indices: src, main, running } = mesh.stream
+      mesh.material = fast ? running : main
+      const buffer = mesh.geometry.index
+      let n = 0
+      for (let i = 0; i < b.length; i += 7) {
+        let x = b[i],
+          y = b[i + 1],
+          z = b[i + 2]
+        const r = b[i + 3],
+          group = b[i + 4]
+        if (group > 2.5 && group < 7.5) {
+          if (group > 4.5) {
+            x = this.lane - x
+            z = -this.other - z
+          } else z -= this.d
+          project(frames, x, z, t)
+          x = t[0]
+          z = t[1]
+        }
+        const dx = x - eye.x,
+          dy = y - eye.y,
+          dz = z - eye.z
+        if ((r + 0.022) ** 2 < (dx * dx + dy * dy + dz * dz) * this.skip * this.skip) continue
+        let keep = true
+        for (let k = 0; k < 6; k++) {
+          const p = planes[k],
+            v = p.normal
+          if (v.x * x + v.y * y + v.z * z + p.constant < -r) {
+            keep = false
+            break
+          }
+        }
+        if (!keep) continue
+        const from = b[i + 5],
+          end = from + b[i + 6]
+        for (let j = from; j < end; j++) buffer.array[n++] = src[j]
+      }
+      mesh.geometry.setDrawRange(0, n)
+      if (n) {
+        buffer.clearUpdateRanges()
+        buffer.addUpdateRange(0, n)
+        buffer.needsUpdate = true
+      }
+    }
+  }
+}
+
+// During movement on CPU renderers evaluate irradiance and fog at the
+// vertices. Surface colour, highlights and textures stay per pixel.
+export const motionVertex = packedVertex
+  .replace(
+    'void main(){',
+    `
+  varying vec3 ambient,air;
+  varying float transmittance;
+  uniform float halfWidth,platformSide,platform,daylight;
+  uniform vec3 sunAxis;
+  float mband(float v,float r){return max(0.,1.-abs(v)/r);}
+  void main(){`,
+  )
+  .replace(
+    'tint=shade;',
+    `
+    float z=coord.z, x=coord.x,y=coord.y;
+    float station=train ? platform:step(.5,properties.z);
+    float outdoor=train ? daylight:step(1.5,properties.z);
+    float pool=mband(mod(z-distanceAlong+8.,16.)-8.,4.61);
+    float hemi=.48+.52*n.y;
+    float acrossLight=mband(x-(halfWidth+.85)*platformSide,4.87);
+    bool inside=properties.z==3.;
+    if(inside){
+      float amount=.55+.5*hemi+.081*mband(x,1.25);
+      if(y<1.48)amount*=.58;
+      if(z<1.55)amount*=.42+.32*station;
+      ambient=vec3(.931,.979,1.)*amount;
+    }else{
+      vec3 tube=vec3(.086,.154,.212)*(.211+.79*pool);
+      vec3 stop=(.21+.29*hemi+.34*max(0.,n.y)+.24*acrossLight)*vec3(.854,.942,1.);
+      if(train)stop+=.075;
+      float beam=mband(x,3.2)*mband(y-1.5,1.641)*mband(z+5.,7.37);
+      ambient=mix(tube,stop,station)+vec3(1.,.74,.41)*beam*.54;
+      if(outdoor>.5){
+        float facing=max(0.,dot(n,sunAxis));
+        ambient=vec3(.251,.382,.487)*(.81+.44*hemi)+vec3(1.76,.938,.482)*facing;
+      }
+      if(y<1.041)ambient*=.56;
+    }
+    tint=shade;
+    air=outdoor>.5?vec3(.518,.49,.474):mix(vec3(.007,.015,.026),vec3(.06,.086,.124),station);
+    transmittance=exp2(-length(d)*(inside?.012:outdoor>.5?.0068:.027-.007*station));
+`,
+  )
+
+export const motionFragment = `
+  varying vec3 ambient,air,n,viewDir,tint;
+  varying vec2 texUV;
+  varying float transmittance;
+  flat varying vec3 properties;
+  uniform sampler2D image;
+  void main(){
+    #ifdef HALO
+      float r=length(texUV-.5)*2.;
+      gl_FragColor=vec4(tint*max(0.,1.-r),max(0.,1.-r)*.56);
+      return;
+    #else
+    vec3 base=tint;
+    #ifdef PAINT
+      base*=texture2D(image,texUV).rgb;
+    #endif
+    vec3 V=normalize(viewDir);
+    float nv=dot(n,V);
+    float r=2.*n.y*nv-V.y;
+    float fres=1.-abs(nv);
+    float env= .025+.163*max(0.,1.-abs(r-.23)*12.)+.16*max(0.,1.-abs(r-.47)*6.);
+    float shine=env+.124*fres*fres;
+    #ifdef GLASS
+      vec3 glass=vec3(.685,.836,1.)*(.216+.911*shine);
+      gl_FragColor=vec4(glass,clamp(.154+properties.x*.36+.34*fres*fres,.14,.66));
+      return;
+    #endif
+    vec3 c=base*base;
+    float emit=properties.y;
+    vec3 col=c*ambient+vec3(.681,.841,1.)*shine*properties.x;
+    if(emit>.001)col=mix(col,c*(emit>=1.?3.1:1.07),min(emit,1.));
+    col=mix(air,col,transmittance);
+    col=max(vec3(.0011),col*.813+vec3(-.003,.001,.006));
+    col=col*(2.51*col+.03)/(col*(2.43*col+.59)+.14);
+    gl_FragColor=vec4(sqrt(col)*1.01+.021,1.);
+    #endif
+  }`

@@ -1,0 +1,332 @@
+import * as T from 'three'
+
+// Lighting is evaluated in metres in the local rail frame, independent of
+// route orientation. The skylight and sun follow the world, not the train.
+export const shading = `
+  varying vec3 coord, n, viewDir, tint;
+  flat varying vec3 properties;
+  varying vec2 texUV;
+  varying vec2 across;
+  uniform float distanceAlong,daylight,platform,time,doorSide,otherLane,opposing;
+  uniform float halfWidth,platformSide,platformWidth,opposingActive,sunlight;
+  uniform vec3 sunAxis;
+  uniform sampler2D image;
+  float saturated(float x){return clamp(x,0.,1.);}
+  float sq(float x){return x*x;}
+  float band(float x,float w){return 1.-smoothstep(0.,w,abs(x));}
+  float lineLight(vec3 N,vec3 p,float x,float y){
+    vec2 d=vec2(x-p.x,y-p.y);
+    float r2=.83+dot(d,d);
+    float lambert=saturated(dot(N.xy,d)*inversesqrt(r2));
+    return (2.74/(1.17+.39*r2))*(.12+.88*lambert);
+  }
+  float stripReflection(vec3 p,vec3 r,float x,float y,float width){
+    vec2 d=vec2(x-p.x,y-p.y);
+    vec2 dir=normalize(r.xy+.0001);
+    float sep=abs(dir.x*d.y-dir.y*d.x);
+    return band(sep,.085+length(d)*width)*saturated(4.*dot(d,dir));
+  }
+  vec3 bump(vec3 normal,float height){
+    vec3 dx=dFdx(coord),dy=dFdy(coord);
+    vec3 rx=cross(dy,normal),ry=cross(normal,dx);
+    float det=dot(dx,rx);
+    vec3 slope=rx*dFdx(height)+ry*dFdy(height);
+    return normalize(max(abs(det),.0000001)*normal-sign(det)*slope);
+  }
+  float headlight(vec3 p){
+    float s=-p.z;
+    float w=halfWidth*.5+.18;
+    float r=.39+.232*max(s,0.);
+    return smoothstep(-.43,.38,s)*exp2(-.043*max(s,0.)-(sq(abs(p.x)-w)+sq(p.y-1.56))/sq(r));
+  }
+  void main(){
+    vec3 N=normalize(n),V=normalize(viewDir);
+    float D=length(viewDir);
+    vec3 base=tint;
+    vec3 paint=vec3(1.);
+    #if defined(PAINT)||defined(GLASS)
+      paint=texture2D(image,texUV).rgb;
+      base*=paint;
+    #endif
+    float grain=dot(paint,vec3(.299,.587,.114));
+    #ifdef BUMP
+      N=bump(N,BUMP*grain*(1.-smoothstep(9.,22.,D)));
+    #endif
+    float x=coord.x,y=coord.y,z=coord.z;
+    float metal=properties.x,glow=properties.y,g=properties.z;
+    float station=step(.5,g), outdoor=step(1.5,g);
+    bool car=g>2.5, inside=g==3.;
+    if(car){station=platform;outdoor=daylight;}
+    float lampZ=z-distanceAlong;
+    float offset=abs(mod(lampZ+8.,16.)-8.);
+    float pool=exp2(-.237*offset*offset);
+    float seam=abs(mod(lampZ+2.,4.)-2.);
+    float stripe=1.-.19*band(seam-1.98,.43);
+    float hemi=.49+.51*N.y;
+    float beam=headlight(coord);
+    if(opposingActive>.5)beam+=headlight(vec3(x-otherLane,y,distanceAlong-opposing-z));
+    float lightX=(halfWidth+.846)*platformSide;
+    float lightFar=lightX+(platformWidth-1.54)*platformSide;
+    vec3 R=reflect(-V,N);
+    float facing=clamp(dot(V,N),0.,1.);
+    float f=1.-facing;
+    float fres=f*f*f;
+    vec3 cold=vec3(.61,.83,1.),warm=vec3(1.,.733,.447);
+    float stationStrip=stripReflection(coord,R,lightX,4.19,.065)+.71*stripReflection(coord,R,lightFar,4.16,.07);
+    vec3 sun=vec3(dot(across,sunAxis.xz),sunAxis.y,dot(vec2(-across.y,across.x),sunAxis.xz));
+    #ifdef GLASS
+      float mu=abs(dot(V,N));
+      float reflected=stationStrip*station+stripReflection(coord,R,2.87,3.18,.13)*pool*(1.-station);
+      float glare=band(R.y-.19,.064)*.23+band(R.y-.426,.13)*.14;
+      float lamp=band(R.y+.15,.069)*.18;
+      vec3 env=mix(cold*(.053+(.08+glare*1.29+lamp)*(.13+.87*station)+.37*reflected),
+                   vec3(.17,.289,.42)+warm*.24*sunlight+glare*cold,outdoor);
+      env+=grain*.061;
+      float alpha=clamp(.111+metal*.59+.43*pow(1.-mu,4.)+.11*reflected,.1,.81);
+      gl_FragColor=vec4(env,alpha);
+      return;
+    #elif defined(HALO)
+      float radial=min(1.,length(texUV-.5)*2.);
+      float amount=exp2(-14.*radial*radial)*(1.-radial);
+      gl_FragColor=vec4(tint*amount*exp2(-.034*D)*(car?1.37:.36),.69);
+      return;
+    #endif
+    base*=base;
+    vec3 lighting;
+    float spec=0.;
+    if(inside){
+      float sideShade=1.-smoothstep(.49,halfWidth,abs(x));
+      float roofShade=1.-smoothstep(3.12,3.37,y);
+      float strip=halfWidth-.487;
+      lighting=vec3(.92,1.,1.025)*(.28+.51*hemi+.135*sideShade+.076*roofShade);
+      lighting+=vec3(1.,.96,.94)*(.097+.22*band(abs(x)-strip,.49));
+      lighting*=.56+.44*smoothstep(1.15,1.75,y);
+      lighting*=.95+.05*cos(3.2*z);
+      if(z<1.545)lighting*=.39+.33*station;
+      float bars=stripReflection(coord,R,strip,3.16,.074)+stripReflection(coord,R,-strip,3.16,.074);
+      spec=.51*bars+.17*band(R.y-.14,.051)+.15*band(R.y-.38,.24)+.19*fres;
+      if(y<1.205)spec+=band(abs(x)-.4,.41)*(.18+.047*bars);
+      if(outdoor>.01){
+        float shadow=1.-smoothstep(.02,.18,abs(mod(z+sun.z*1.6+1.1,2.16)-1.08)-.19);
+        lighting+=vec3(1.,.62,.36)*outdoor*sunlight*band(y-1.68,.65)*(.43-.39*shadow);
+      }
+    }else{
+      float tunnelN=saturated(dot(N,normalize(vec3(2.86-x,3.14-y,offset))));
+      vec3 tube=vec3(.017,.029,.048)*(.44+.52*hemi)+
+        vec3(.58,.87,1.)*(.056+.93*tunnelN)*pool/(.82+.097*(sq(x-2.84)+sq(y-3.15)));
+      tube+=vec3(1.,.37,.092)*.27*pool*saturated(-N.x+.38)/(1.+sq(x+1.95)*.15);
+      vec3 stopLight=vec3(.142,.166,.176)*(.72+.48*hemi)+
+        vec3(.91,.99,1.)*stripe*(
+        lineLight(N,coord,lightX,4.19)+
+        .7*lineLight(N,coord,lightFar,4.19)+
+        .61*lineLight(N,coord,-platformSide*3.2,4.42));
+      if(y>4.81 || (y<.02 && abs(x)>halfWidth+1.))stopLight=max(stopLight,vec3(.74,.78,.8)*(.49+.5*hemi));
+      if(car){
+        stopLight+=vec3(.105,.13,.17)*(.79+.21*cos(lampZ*1.57));
+        tube+=vec3(.024,.032,.05);
+      }
+      lighting=mix(tube,stopLight,station);
+      lighting+=beam*(.35+.74*saturated(dot(N,normalize(vec3(sign(x)-x,1.56-y,-z)))))*vec3(3.4,2.63,1.66);
+      if(!car&&station>.5){
+        float col=1.-.64*band(x-(halfWidth+2.235)*platformSide,.692)*band(seam,1.)*band(y-1.05,.59);
+        lighting*=col*(.71+.29*smoothstep(1.16,2.225,y))*(1.-.25*band(x-(halfWidth+platformWidth)*platformSide,.99));
+      }
+      if(y<1.065 && car)lighting*=.52;
+      if(y<.1)lighting*=.69;
+      if(!car && y<1.15)lighting*=1.-.84*band(x,1.94)*smoothstep(-2.,1.,z);
+      float reach=.19+.67*station+pool*.52;
+      float stripes=.22*band(R.y-.201,.057)+.31*band(R.y-.47,.141)+.13*band(R.y+.171,.087);
+      float env=.051+.045*cos(R.y*23.)+.026*sin(R.y*53.);
+      spec=((.11+.61*station)*stationStrip+stripes+env+.26*fres)*reach+.69*beam;
+      if(outdoor>.01){
+        float direct=saturated(dot(N,sun));
+        float shade=1.;
+        if(station>.5){
+          float u=x*platformSide+(5.-y)*sun.x*platformSide/max(.14,sun.y);
+          float shadow=smoothstep(halfWidth-.7,halfWidth+.1,u)*(1.-smoothstep(halfWidth+platformWidth,halfWidth+platformWidth+.8,u));
+          shade*=1.-.81*shadow;
+        }
+        if(!car && y<1.1 && z>-.15)shade*=1.-.87*band(x+sun.x*(3.4-y),2.47);
+        vec3 ambient=vec3(.288,.413,.629)*(.66+.64*hemi)+vec3(.124,.093,.069)*(1.-hemi);
+        lighting=mix(lighting,ambient+sunlight*vec3(2.21,1.35,.71)*direct*shade+station*stopLight*.27,outdoor);
+        float facing=max(0.,dot(R,sun));
+        spec+=outdoor*(.095+.18*fres)*smoothstep(-.16,.26,R.y);
+        spec+=outdoor*sunlight*(4.48*pow(facing,208.)+.31*pow(facing,18.));
+      }
+    }
+    if(outdoor>.01&& !car && y<.14 && abs(x)<2.4){
+      lighting*=1.-.81*band(x,2.55)*smoothstep(-2.8,.3,z);
+      spec*=1.-.77*band(x,2.55)*smoothstep(-2.,1.,z);
+    }
+    #ifdef STAINLESS
+      metal*=.844+.25*grain+.09*sin(y*310.);
+      base*=.925+.088*grain;
+    #endif
+    vec3 rgb=base*lighting+(spec*metal)*vec3(.735,.855,1.);
+    #ifdef FACADES
+      rgb+=smoothstep(.66,.931,paint.r)*vec3(.74,.411,.136);
+    #endif
+    if(glow>0.){
+      float selfLight=glow>=1.? (car?(y<1.9?13.:glow>1.1?3.5:1.93):5.72) : 1.03;
+      rgb=mix(rgb,base*selfLight,min(glow,1.));
+    }
+    float d=outdoor>.5?.0046:.0208-.0068*station;
+    float air=exp(-max(0.,D-.6)*d*(inside?.62:1.));
+    vec3 fog=mix(mix(vec3(.007,.015,.026),vec3(.058,.094,.116),station),vec3(.51,.508,.484),outdoor);
+    rgb=mix(fog,rgb,glow>1.?.2+.8*air:air);
+    gl_FragColor=vec4(max(rgb,0.),max(.007,metal*.71));
+  }
+`
+
+export const skyLight = `
+  varying vec3 v;
+  uniform vec3 sunAxis;
+  float random(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+  float noise(vec2 p){
+    vec2 a=floor(p),t=fract(p);
+    t=t*t*(3.-2.*t);
+    return mix(mix(random(a),random(a+vec2(1.,0.)),t.x),
+               mix(random(a+vec2(0.,1.)),random(a+1.),t.x),t.y);
+  }
+  void main(){
+    vec3 dir=normalize(v);
+    float sun=max(0.,dot(dir,sunAxis));
+    float e=max(0.,dir.y);
+    vec3 sky=mix(vec3(1.,.774,.593),vec3(.089,.276,.55),sqrt(smoothstep(0.,.71,e)));
+    vec2 c=dir.xz*3.89/(e+.09);
+    float pattern=noise(c)*.55+noise(c*2.1)*.29+noise(c*4.3)*.16;
+    sky=mix(sky,vec3(1.13,1.05,.96),smoothstep(.44,.83,pattern)*.57);
+    sky+=vec3(1.,.72,.46)*(.8*pow(sun,6.)+1.8*pow(sun,27.)+2.*pow(sun,120.)+8.*pow(sun,1980.));
+    gl_FragColor=vec4(sky,0.);
+  }`
+
+// A single lens pass uses the HDR mip chain for soft bloom. Depth is kept
+// for contact shading and, on hardware renderers, short glossy reflections.
+const lens = `
+  varying vec2 screen;
+  uniform sampler2D beauty, depth;
+  uniform vec2 film, dims;
+  uniform float nearClip,farClip,quick;
+  float sat(float x){return clamp(x,0.,1.);}
+  float zDepth(vec2 q){
+    float z=texture2D(depth,q).r;
+    return nearClip*farClip/(farClip+z*(nearClip-farClip));
+  }
+  vec3 positionAt(vec2 q,float t){ return vec3((q*2.-1.)*film,-1.)*t; }
+  vec3 glow(vec2 uv,float level){
+    vec3 v=textureLod(beauty,uv,level).rgb;
+    return max(vec3(0.),v-.53);
+  }
+  void main(){
+    vec2 uv=screen; vec4 src=texture2D(beauty,uv);
+    float z=zDepth(uv);
+    vec3 p=positionAt(uv,z);
+    vec3 n=normalize(cross(dFdx(p),dFdy(p))+vec3(.0,.0,.00000002));
+    float origin=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+    float ao=0.;
+    if(z<55. && quick<.5){
+      float span=clamp(.170/(film.y*z),.004,.156);
+      vec2 offset=vec2(cos(origin*6.28),sin(origin*6.28));
+      mat2 rot=mat2(-.737,-.675,.675,-.737);
+      for(int i=0; i<TAPS;i++){
+        offset=rot*offset;
+        float q=(float(i)+.74)/float(TAPS);
+        vec2 probe=uv+offset*vec2(dims.y/dims.x,1.)*(span*q*q+1.38/dims.y);
+        vec3 pt=positionAt(probe,zDepth(probe))-p;
+        float r=length(pt);
+        ao+=max(0.,dot(pt,n)/(r+.0001)-.13)*(1.-smoothstep(.04,.54,r));
+      }
+      ao*=1.22/float(TAPS);
+    }
+    vec3 rgb=src.rgb*(1.-min(.49,ao));
+    #ifndef LIGHTWEIGHT
+      if(src.a>.154 && z<27.){
+        vec3 ray=reflect(normalize(p),n);
+        float stepSize=.062;
+        for(int i=0;i<15;i++){
+          stepSize*=1.381;
+          vec3 dest=p+.009*n+ray*stepSize;
+          vec2 q=.5-.5*(dest.xy/(film*dest.z));
+          if(dest.z>-.05||min(q.x,q.y)<0.||max(q.x,q.y)>1.)break;
+          float delta=-dest.z-zDepth(q);
+          if(delta>.013&&delta<.055+stepSize*.19){
+            vec2 edge=smoothstep(0.,.13,q)*smoothstep(0.,.13,1.-q);
+            float k=edge.x*edge.y*(1.-smoothstep(11.,25.,z));
+            vec3 bounce=textureLod(beauty,q,clamp(3.74-src.a*4.+.16*stepSize,.56,4.)).rgb;
+            rgb+=min(vec3(2.1),bounce)*k*src.a*.235;
+            break;
+          }
+        }
+      }
+    #endif
+    float mip=max(0.,log2(dims.y/720.));
+    vec3 haze=glow(uv,1.72+mip)*.077 + glow(uv,3.18+mip)*.092 +
+               glow(uv,4.48+mip)*.142 + glow(uv,5.92+mip)*.12;
+    vec3 halfTone=max(vec3(.001),(rgb+haze*vec3(1.03,1.,.971)));
+    vec2 f=uv*2.-1.;
+    float vignette=1.-.245*pow(dot(f*f,vec2(.74,.57)),1.56);
+    vec3 v=halfTone*vignette*.866;
+    float l=dot(v,vec3(.211,.715,.074));
+    v+=vec3(-.004,.0018,.006)*max(0.,1.-l)+max(0.,l-.23)*vec3(.099,.035,-.036);
+    v=max(vec3(.0001),v*1.045-l*.045);
+    v=clamp(v*(2.51*v+.03)/(v*(2.43*v+.59)+.14),0.,1.);
+    v=pow(v,vec3(.4464))*.985+.013;
+    gl_FragColor=vec4(v+.012*(origin-.5),1.);
+  }`
+
+export class Lens {
+  constructor(renderer, low) {
+    this.renderer = renderer
+    const half = renderer.extensions.has('EXT_color_buffer_float')
+    const target = (this.target = new T.WebGLRenderTarget(2, 2, {
+      minFilter: T.LinearMipmapLinearFilter,
+      generateMipmaps: true,
+      type: half ? T.HalfFloatType : T.UnsignedByteType,
+      depthTexture: new T.DepthTexture(2, 2),
+      samples: low ? 0 : Math.min(4, renderer.capabilities.maxSamples),
+    }))
+    const unis = (this.values = {
+      beauty: { value: target.texture },
+      depth: { value: target.depthTexture },
+      film: { value: new T.Vector2() },
+      dims: { value: new T.Vector2() },
+      nearClip: { value: 0 },
+      farClip: { value: 0 },
+      quick: { value: 0 },
+    })
+    this.camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+    this.material = new T.ShaderMaterial({
+      defines: low ? { TAPS: 7, LIGHTWEIGHT: 1 } : { TAPS: 15 },
+      depthTest: false,
+      depthWrite: false,
+      uniforms: unis,
+      vertexShader: 'varying vec2 screen;void main(){screen=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader: lens,
+    })
+    this.plane = new T.Mesh(new T.PlaneGeometry(2, 2), this.material)
+    this.plane.frustumCulled = false
+  }
+  render(scene, camera, fast = false) {
+    if (fast) {
+      this.renderer.render(scene, camera)
+      return
+    }
+    const { renderer, target, values } = this
+    values.quick.value = renderer.getPixelRatio() < 0.7 ? 1 : 0
+    const dims = renderer.getDrawingBufferSize(values.dims.value)
+    if (dims.x !== target.width || dims.y !== target.height) target.setSize(dims.x, dims.y)
+    const y = Math.tan((camera.fov * Math.PI) / 360)
+    values.film.value.set(camera.aspect * y, y)
+    values.nearClip.value = camera.near
+    values.farClip.value = camera.far
+    renderer.setRenderTarget(target)
+    renderer.render(scene, camera)
+    renderer.setRenderTarget(null)
+    renderer.render(this.plane, this.camera)
+  }
+  dispose() {
+    this.plane.geometry.dispose()
+    this.material.dispose()
+    this.target.dispose()
+  }
+}

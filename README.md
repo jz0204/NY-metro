@@ -1,1 +1,69 @@
-# NY-metro
+# MetroSim NYC
+
+Follow New York subway trains on a live map, walk the platforms, ride in the passenger car or drive from the cab. All playable views are first-person. MetroSim runs in a browser with WebGL 2 and Web Audio. A recent desktop browser with hardware acceleration gives the best image and frame rate.
+
+## Play
+
+On the map, select a moving train, search for a station, or choose a service in **Lines**. The train list includes runs whose markers are hidden at the current zoom. If a line has no active trains, select it for a practice run.
+
+- **Ride** boards at the estimated position of the selected train. The simulator operates it. Choose **Drive** to take over.
+- **Walk** starts on the platform at the selected stop with the doors held open. Explore the platform, go up or down the stairs to the fare gates, inspect the train from the platform, or walk through an open doorway. The train waits for you. You can board a different car.
+- **Drive** puts you at the controls. Close the doors, wait for the interlock, and move the combined lever toward power. Return to coast or move into brake to slow down. Open the doors within 7 metres of the stop marker. Brake assist is on by default. Switch it off in the controls menu to handle the full approach.
+- **Onboard map** shows your run and nearby traffic. Select a station for departures or another train to switch runs.
+- The **?** menu has control help, announcements, brake assist, mode switching and a station reset. Tap the time multiplier to cycle through 1×, 2× and 4×. The graphics setting on the main map offers high detail and a lower-cost renderer.
+
+| Input | Action |
+| --- | --- |
+| W A S D / Shift | Walk, strafe / run on foot |
+| Drag / double-click / scroll | Look around / recenter / zoom |
+| L | Toggle free mouse look in supported desktop browsers |
+| E | Board, step out, hold at the next stop or exit at the fare gates |
+| V | Sit or stand in the passenger car |
+| C / F | Switch between cab and passenger / walk |
+| X | Stand near the front of a stopped train with open doors |
+| W or ↑ / S or ↓ | In the cab, increase or decrease power and brake by one notch |
+| Space / D | In the cab, apply full service brake / operate the doors |
+| M / H | Toggle onboard map / hide the controls |
+| P / Esc | Pause or resume / close an overlay or leave the run |
+| / | Search from the main map |
+
+On touchscreens, steer with the left joystick and drag the scene to look around. The cab controls include an on-screen slider. You can also drag the physical master controller, tap the door buttons in the cab, or interact with seats and open doorways in the car.
+
+## Run from source
+
+Use Node.js 24 LTS and npm. Maps, train textures, speech clips and the base timetable are included.
+
+```sh
+npm ci
+npm run dev
+```
+
+The default development port is 5173. Run `npm test` for the network, walking, train operation and forecast tests. Run `npm run build` followed by `npm start` for a production preview on port 4173. Both servers include a read-only proxy for eight public MTA GTFS Realtime feeds. No API key is needed.
+
+### Package the browser game
+
+- `npm run build:site` creates a static HTTPS site in `dist/site/`. Serve the contents at the root of the site, including attribution and license notices. The static edition requests feeds directly from the MTA.
+- `npm run standalone` embeds the application, maps, fonts, timetable, imagery and audio in `dist/MetroSim-NYC.html`. Open the saved file in your browser. It works offline with scheduled traffic.
+- `npm run package` refreshes both editions, copies the site into `site/` for the included hosting configuration, and puts a playable copy in `downloads/`.
+
+## Traffic and fidelity
+
+The app polls eight feeds every 20 seconds. The data menu shows feed ages. **Mixed** means some services use the base timetable. Reports older than 125 seconds age out. Station reports, stop predictions and route geometry give an estimate of a train's location and speed between stops. Network policy or a missed poll can affect coverage.
+
+Boarding starts a local simulation. At regular speed, passenger mode adjusts its pace to updated MTA predictions when the selected trip and stops still match. The nearby traffic map continues following the feeds when you take control, pause or advance time. Your own run can diverge. Approaching trains on compatible tracks are based on shared stops and directional service patterns.
+
+The bundled MTA schedule includes 29 service IDs, including express variants, shuttles and Staten Island Railway. Its 496 parent stop IDs count some platforms in a station complex separately. The 261 patterns use directional track alignments at approximately real-world horizontal scale. Trains, lights, platforms, tunnels, stairs and building exteriors are reconstructed in 3D. These are representative environments. Platform layouts, vertical grades, signals, clearances and station finishes can differ from reality. Public feeds do not identify individual car sets. The equipment and consist length are selected by service. Train card images are illustrations. The sounds and PA voices are synthesized.
+
+This independent project is for simulation. Consult the [MTA](https://www.mta.info/) for travel information.
+
+## Data sources
+
+- [MTA static feeds](https://www.mta.info/developers) supply routes, stops, service calendars, alignments and times. This build includes the base schedule for November 1, 2026 through May 15, 2027. Outside this range weekday and weekend patterns still provide simulation traffic.
+- [MTA Subway Stations](https://data.ny.gov/Transportation/MTA-Subway-Stations/39hk-dx4f) provides station structures, divisions, complexes and wayfinding.
+- [MTA realtime feeds](https://api.mta.info/) supply vehicle and trip updates.
+- [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [BBBike](https://download.bbbike.org/osm/bbbike/NewYork/) and [OpenFreeMap](https://openfreemap.org/) supply tracks, building outlines, streets and shorelines. See [map data and licensing](public/map-data.md).
+- Announcements are rendered offline using [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) with synthetic voices. The game includes no official MTA recordings.
+
+### Regenerate the optional datasets
+
+The project already includes the compiled files. To rebuild them, install curl and Python 3, install `scripts/requirements.txt` in a virtual environment, then run `npm run data` and `npm run survey`. Data downloads are cached in `.cache/`. Move cached inputs aside to get fresh source releases. Service changes may require updates to the directional track matches. Review the generated data and run tests before packaging.

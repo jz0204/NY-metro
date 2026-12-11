@@ -1,0 +1,509 @@
+import { color, bullet, ink, mph } from '../network'
+
+function fill(ctx, x, y, w, h, col) {
+  ctx.fillStyle = col
+  ctx.fillRect(x, y, w, h)
+}
+function text(ctx, label, x, y, size, col = 'white', align = 'left', max = 2048, font = 'Arial') {
+  ctx.font = 'bold ' + size + 'px ' + font
+  ctx.fillStyle = col
+  ctx.textAlign = align
+  ctx.textBaseline = 'middle'
+  ctx.fillText(label, x, y, max)
+}
+function badge(ctx, line, x, y, r) {
+  if (line === 'S') line = 'GS'
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, Math.PI * 2)
+  ctx.fillStyle = color(line)
+  ctx.fill()
+  text(ctx, bullet(line), x, y + 2, r * 1.3, ink(line), 'center', r * 1.6)
+}
+export function stationSign(view, id, small = false) {
+  const name = view.data.stops[id][0]
+  return view.paint('station' + id + small, 1024, 144, (c, w, h) => {
+    fill(c, 0, 0, w, h, '#101113')
+    fill(c, 0, 9, w, 4, '#eeeff2')
+    text(c, name, 24, h * 0.555, 86, 'white', 'left', small ? 960 : 820)
+    if (!small) badge(c, view.sim.p.line, 938, 77, 51)
+  })
+}
+
+export function trainSigns(view) {
+  const { p } = view.sim
+  view.paint('disc', 256, 256, (c) => {
+    fill(c, 0, 0, 256, 256, '#13171b')
+    badge(c, p.line, 128, 128, 124)
+  })
+  view.paint('destination', 1024, 128, (c) => {
+    fill(c, 0, 0, 1024, 128, '#090b0c')
+    text(c, bullet(p.line) + '  ' + p.dest.toUpperCase(), 512, 66, 92, '#ffbe58', 'center', 980, 'monospace')
+    for (let i = 0; i < 128; i += 5) fill(c, 0, i, 1024, 1.1, '#151412')
+    for (let i = 0; i < 1024; i += 5) fill(c, i, 0, 1.1, 128, '#151412')
+  })
+  view.paint('flag', 300, 160, (c) => {
+    fill(c, 0, 0, 300, 160, '#fff')
+    for (let i = 0; i < 13; i += 2) fill(c, 0, (i * 160) / 13, 300, 160 / 13, '#c92731')
+    fill(c, 0, 0, 120, 86, '#162e63')
+    for (let i = 0; i < 9; i++)
+      for (let j = 0; j < 6 - (i % 2); j++) fill(c, 8 + 20 * j + 10 * (i % 2), 5 + 9 * i, 3, 3, 'white')
+  })
+  view.paint('logo', 256, 256, (c) => {
+    fill(c, 0, 0, 256, 256, '#cad0d5')
+    c.fillStyle = '#154881'
+    c.beginPath()
+    c.arc(128, 128, 125, 0, 2 * Math.PI)
+    c.fill()
+    text(c, 'MTA', 124, 109, 94, '#fff', 'center', 212)
+    text(c, 'New York City', 128, 170, 26, '#fff', 'center')
+    text(c, 'Subway', 128, 198, 26, '#fff', 'center')
+  })
+  view.paint('number', 512, 128, (c) => {
+    fill(c, 0, 0, 512, 128, '#1a1a1c')
+    const first = {
+      R62: 1301,
+      R62A: 1651,
+      R68: 2500,
+      R68A: 5001,
+      R46: 5482,
+      R142: 6301,
+      R142A: 7591,
+      R143: 8101,
+      R160: 8653,
+      R179: 3010,
+      R188: 7811,
+      R211A: 4060,
+      R211S: 100,
+    }
+    const index = Array.from(view.sim.train.id).reduce((i, a) => i + a.charCodeAt(0), 0) % 51
+    text(
+      c,
+      String((first[view.sim.spec.model] ?? 7001) + index).padStart(4, '0'),
+      256,
+      69,
+      124,
+      '#fff',
+      'center',
+    )
+  })
+  view.paint('caution', 768, 96, (c) => {
+    fill(c, 0, 0, 768, 96, '#141414')
+    text(c, 'Do not lean on door', 384, 50, 61, '#fff', 'center')
+  })
+  view.paint('strip', 1536, 168, (c) => {
+    fill(c, 0, 0, 1536, 168, '#ebeae3')
+    badge(c, p.line, 68, 85, 53)
+    text(c, view.data.routes[p.line], 151, 32, 40, '#17191c')
+    fill(c, 155, 89, 1328, 13, color(p.line))
+    for (let i = 0; i < Math.min(20, p.stops.length); i++) {
+      const x = 158 + (i * 1324) / (Math.min(20, p.stops.length) - 1)
+      fill(c, x - 6, 85, 12, 21, '#202329')
+      text(c, view.data.stops[p.stops[i]][0], x, 129, 14, '#19191f', 'center', 57)
+    }
+  })
+  view.paint('standClear', 768, 132, (c) => {
+    fill(c, 0, 0, 768, 132, '#161717')
+    fill(c, 0, 4, 768, 9, '#e8ac20')
+    text(c, 'Stand clear of closing doors', 384, 74, 56, '#fff', 'center', 735)
+  })
+  for (const side of ['warning', 'safety'])
+    view.paint(side, 896, 256, (c) => {
+      const yellow = side === 'warning'
+      fill(c, 0, 0, 896, 256, '#eae9e3')
+      fill(c, 9, 9, 878, 238, '#171a1a')
+      fill(c, 15, 15, 866, 226, '#eae9e3')
+      fill(c, 15, 15, 866, 77, yellow ? '#f1bb29' : '#b52621')
+      text(c, yellow ? 'BE ALERT' : 'FOR YOUR SAFETY', 41, 57, 57, yellow ? '#141920' : '#fff')
+      text(c, yellow ? 'Watch the gap' : 'Do not hold', 41, 140, 76, '#161919')
+      text(c, yellow ? 'when leaving the train' : 'the doors open', 43, 206, 53, '#161919')
+      c.strokeStyle = '#ba1d20'
+      c.lineWidth = 16
+      c.beginPath()
+      c.arc(746, 160, 56, 0, Math.PI * 2)
+      c.moveTo(706, 120)
+      c.lineTo(786, 200)
+      c.stroke()
+      fill(c, 721, 132, 16, 55, '#191919')
+      fill(c, 755, 132, 16, 55, '#191919')
+    })
+  view.paint('greenway', 1024, 288, (c) => {
+    fill(c, 0, 0, 1024, 288, '#ebecd1')
+    for (const [x, y, r, col] of [
+      [158, 85, 72, '#e46139'],
+      [310, 303, 185, '#83ad71'],
+      [112, 336, 226, '#115847'],
+      [352, 333, 137, '#143f3e'],
+    ]) {
+      c.fillStyle = col
+      c.beginPath()
+      c.arc(x, y, r, 0, Math.PI * 2)
+      c.fill()
+    }
+    text(c, 'Take the long way.', 473, 95, 64, '#09443e', 'left', 502, 'Georgia')
+    text(c, 'WALK THE WATERFRONT', 478, 206, 31, '#2a5349')
+    fill(c, 477, 156, 502, 3, '#246250')
+  })
+  view.paint('art', 1024, 288, (c) => {
+    fill(c, 0, 0, 1024, 288, '#181d26')
+    text(c, 'ART AFTER DARK', 31, 97, 97, '#ffe8c5', 'left', 708)
+    fill(c, 38, 164, 627, 3, '#fd8857')
+    text(c, 'Late nights at the gallery    /    Fridays', 39, 216, 32, '#fbf6de')
+    for (let i = 1; i < 20; i++) {
+      c.beginPath()
+      c.moveTo(818 + i * 13, 305)
+      c.lineTo(931 - i * 12, -50)
+      c.lineWidth = 7
+      c.strokeStyle = i % 3 ? '#ea673b' : '#fff2a4'
+      c.stroke()
+    }
+  })
+  view.paint('skyline', 1024, 288, (c) => {
+    fill(c, 0, 0, 1024, 288, '#e5ac36')
+    text(c, 'Bridge to bridge.', 34, 96, 83, '#273648', 'left', 730, 'Georgia')
+    text(c, 'FIVE BOROUGHS   /   ONE CITY', 38, 210, 33, '#273648')
+    for (let i = 0; i < 18; i++) {
+      const h = 76 + Math.sin(i * 4.19) * 53 + i * 9
+      fill(c, 691 + i * 21, 287 - h, 35, h, i % 2 ? '#203b58' : '#275a79')
+      for (let j = 0; j < 5; j++) fill(c, 699 + i * 21, 298 - h + j * 12, 8, 6, '#e7bb6a')
+    }
+  })
+  view.paint('intercom', 220, 580, (c) => {
+    fill(c, 0, 0, 220, 580, '#302d29')
+    fill(c, 4, 5, 212, 571, '#bdb9ac')
+    fill(c, 8, 9, 204, 68, '#bf2f21')
+    text(c, 'EMERGENCY', 110, 43, 32, '#fff', 'center', 193)
+    for (let j = 0; j < 14; j++)
+      for (let i = 0; i < 15; i++) fill(c, 30 + i * 11, 106 + j * 11, 6, 6, '#333331')
+    fill(c, 9, 288, 202, 86, '#151b1d')
+    text(c, 'INTERCOM', 110, 312, 33, 'white', 'center')
+    text(c, 'Push to speak', 110, 351, 24, '#e8dfce', 'center')
+    for (const [r, col] of [
+      [59, '#222428'],
+      [52, '#e9d5a9'],
+      [42, '#b52014'],
+    ]) {
+      c.fillStyle = col
+      c.beginPath()
+      c.arc(110, 460, r, 0, 7)
+      c.fill()
+    }
+  })
+  view.paint('ad', 1024, 288, (c) => {
+    fill(c, 0, 0, 1024, 288, '#063660')
+    for (let i = 0; i < 5; i++) {
+      c.strokeStyle = ['#f59d47', '#da5535', '#912321', '#ecb45f', '#e3e0c4'][i]
+      c.lineWidth = 29
+      c.beginPath()
+      c.arc(892, 275, 144 + 31 * i, 0, Math.PI * 2)
+      c.stroke()
+    }
+    text(c, 'The city is yours.', 38, 108, 83, '#f8f5df')
+    text(c, 'NEW YORK   /   FIVE BOROUGHS', 43, 205, 31)
+  })
+  view.paint('poster', 512, 768, (c) => {
+    fill(c, 0, 0, 512, 768, '#e15a39')
+    for (let i = 0; i < 15; i++) {
+      c.fillStyle = i % 2 ? '#e8603f' : '#192747'
+      c.beginPath()
+      c.arc(248, 596 - i * 12, 310 - i * 19, Math.PI, Math.PI * 2)
+      c.fill()
+    }
+    text(c, 'NEW YORK', 24, 101, 108, '#fbf3d6', 'left', 460)
+    text(c, 'CITY STAGES', 26, 195, 80, '#fbf3d6', 'left', 460)
+    text(c, 'Live music  /  All season', 25, 690, 39, '#fbf3d6', 'left', 460)
+  })
+  view.paint('tactile', 128, 1024, (c) => {
+    fill(c, 0, 0, 128, 1024, '#fbb522')
+    for (let i = 8; i < 128; i += 16)
+      for (let j = 5; j < 1024; j += 12) {
+        c.fillStyle = '#9d6610'
+        c.beginPath()
+        c.arc(i, j, 4.6, 0, 7)
+        c.fill()
+        c.fillStyle = '#ffd64a'
+        c.beginPath()
+        c.arc(i - 1, j - 1, 3.6, 0, 7)
+        c.fill()
+      }
+  })
+  view.paint('exit', 512, 128, (c) => {
+    fill(c, 0, 0, 512, 128, '#131316')
+    fill(c, 0, 0, 178, 128, '#c50f19')
+    text(c, 'Exit', 20, 69, 75)
+    text(c, '↑   Stairs', 194, 68, 59)
+  })
+}
+export function instruments(view) {
+  let ctx
+  view.paint('instrument', 640, 224, (c) => {
+    ctx = c
+  })
+  let last = ''
+  return (s) => {
+    const speed = Math.round(s.speed * mph)
+    const code = [speed, s.power, s.open, s.i].join()
+    if (last === code) return
+    last = code
+    const c = ctx
+    fill(c, 0, 0, 640, 224, '#101919')
+    for (let k = 0; k < 2; k++) {
+      const x = 114 + k * 414
+      c.beginPath()
+      c.arc(x, 112, 101, 0, Math.PI * 2)
+      c.lineWidth = 5
+      c.strokeStyle = '#454947'
+      c.stroke()
+      const value = k ? Math.max(0.1, -s.applied) : speed / 80
+      for (let i = 0; i <= 40; i++) {
+        c.save()
+        c.translate(x, 112)
+        c.rotate((i / 40 - 0.5) * 4.45)
+        fill(c, -1.6, -94, 3, i % 5 ? 7 : 16, i > 33 ? '#ea5930' : '#dbd6bd')
+        if (i % 5 === 0) text(c, i * 2, 0, -63, 16, '#dbd6bd', 'center')
+        c.restore()
+      }
+      c.save()
+      c.translate(x, 112)
+      c.rotate((value - 0.5) * 4.45)
+      fill(c, -2, -78, 4, 94, '#ff5e2c')
+      c.restore()
+      text(c, k ? 'BRAKE' : 'MPH', x, 150, 14, '#d5d2c0', 'center')
+    }
+    text(c, String(speed).padStart(2, '0'), 320, 95, 87, '#a9f9bc', 'center', 128, 'monospace')
+    text(c, s.open ? 'DOORS OPEN' : 'INTERLOCK', 320, 166, 23, s.open ? '#ffb83d' : '#adf6a3', 'center')
+    view.images.get('instrument').needsUpdate = true
+  }
+}
+
+// Platform wayfinding is laid out from station metadata, including transfers
+// between the different lines of a complex.
+export function wayfinding(view, id) {
+  const p = view.sim.p,
+    info = view.data.stationInfo?.[id]
+  const near = info?.[p.direction === 'N' ? 3 : 4]
+  const without = (a) => a !== p.line && a !== 'SIR'
+  const connections = info?.[5].filter(without) || []
+  const name = view.data.stops[id][0]
+  const dir = view.paint('direction' + id, 1536, 284, (c, w, h) => {
+    fill(c, 0, 0, w, h, '#101114')
+    fill(c, 0, 12, w, 6, '#ddd')
+    badge(c, p.line, 133, 154, 98)
+    text(c, near && near !== 'Last Stop' ? near + ' bound' : name, 267, 94, 76, '#fff', 'left', w - 310)
+    text(c, 'To ' + p.dest, 267, 211, 65, '#f3f4f4', 'left', w - 322)
+    text(c, '→', 1441, 144, 111, '#fff', 'center')
+  })
+  const transfer = view.paint('connection' + id, 1536, 222, (c, w, h) => {
+    fill(c, 0, 0, w, h, '#101114')
+    fill(c, 0, 9, w, 5, '#ddd')
+    fill(c, 0, 15, 302, h - 15, '#b6201e')
+    text(c, 'Exit', 30, 122, 112)
+    text(c, '↑', 248, 118, 124, '#fff', 'center')
+    if (connections.length) {
+      text(c, 'Transfer', 339, 119, 82)
+      connections.slice(0, 7).forEach((l, j) => badge(c, l, 757 + j * 117, 116, 49))
+    } else {
+      text(c, name, 347, 119, 86, '#fff', 'left', w - 401)
+    }
+  })
+  const mosaic = view.paint('mosaic' + id, 1840, 286, (c, w, h) => {
+    const tone = info?.[0] === 'IND' ? '#253d46' : '#233141'
+    fill(c, 0, 0, w, h, tone)
+    for (let i = 0; i < 18; i++) {
+      c.strokeStyle = ['#dfcf9b', '#d6cab7', '#566c6a', '#1c3935'][Math.floor(i / 5)]
+      c.lineWidth = 3
+      c.strokeRect(i * 2 + 1, i * 2 + 1, w - i * 4 - 2, h - i * 4 - 2)
+    }
+    text(
+      c,
+      name.replaceAll('-', ' – ').toUpperCase(),
+      w * 0.5,
+      h * 0.528,
+      132,
+      '#f2e6c7',
+      'center',
+      w - 198,
+      'Georgia,serif',
+    )
+    for (let y = 0; y < h; y += 17)
+      for (let x = 0; x < w; x += 17) {
+        c.fillStyle = 'rgba(66, 41, 14,' + (0.056 + 0.13 * Math.sin(17 * x + 22 * y) ** 4) + ')'
+        c.fillRect(x, y, 16, 16)
+        c.strokeStyle = '#171d2377'
+        c.lineWidth = 1.3
+        c.strokeRect(x, y, 17, 17)
+      }
+  })
+  const board = view.paint('countdown' + id, 1536, 338, (c, w, h) => {
+    fill(c, 0, 0, w, h, '#080a0c')
+    fill(c, 19, 17, w - 38, 62, '#262c30')
+    text(c, 'Train service', 48, 47, 38, '#dddddb')
+    text(c, 'New York City Subway', w - 45, 48, 36, '#eee', 'right')
+    badge(c, p.line, 113, 168, 61)
+    text(c, p.dest, 218, 166, 84, '#ffc56c', 'left', 1150, 'monospace')
+    text(c, '→', w - 122, 163, 88, '#ffc56c', 'center')
+    fill(c, 29, 250, w - 58, 2, '#535452')
+    text(c, 'Stand back from the platform edge', 44, 293, 43, '#f6e1af')
+    for (let x = 0; x < w; x += 6) fill(c, x, 89, 1, 148, '#06080b7a')
+    for (let y = 89; y < 237; y += 6) fill(c, 0, y, w, 1, '#06080b7a')
+  })
+  const art = view.paint('cityGuide', 768, 1080, (c, w, h) => {
+    fill(c, 0, 0, w, h, '#e4e4d7')
+    fill(c, 0, 0, w, 157, '#14181c')
+    text(c, 'Subway Map', 39, 86, 73)
+    for (let i = 0; i < 72; i++) {
+      fill(c, 0, i * 15 + 176, w, 2, '#d1d2c7')
+      fill(c, i * 15, 157, 2, h, '#d1d2c7')
+    }
+    c.save()
+    c.beginPath()
+    c.rect(0, 157, w, h - 192)
+    c.clip()
+    c.translate(351, 554)
+    c.rotate(-0.318)
+    c.scale(0.081, 0.081)
+    c.translate(-1670, -1779)
+    c.lineCap = 'round'
+    for (const [key, patterns] of Object.entries(view.data.byLine)) {
+      const route = patterns[0]
+      if (!route) continue
+      c.lineWidth = 68
+      c.strokeStyle = color(key)
+      c.beginPath()
+      for (const [x, y] of route.path) c.lineTo(x, y)
+      c.stroke()
+      for (const sid of route.stops) {
+        const [, x, y] = view.data.stops[sid]
+        c.beginPath()
+        c.fillStyle = '#faf9ea'
+        c.arc(x, y, 22, 0, 7)
+        c.fill()
+      }
+    }
+    c.restore()
+    fill(c, 0, h - 47, w, 47, '#14181c')
+    text(c, 'New York City', 21, h - 22, 25)
+  })
+  const exit = view.paint('exitGate', 1024, 256, (c, w, h) => {
+    fill(c, 0, 0, w, h, '#121314')
+    fill(c, 0, 13, w, 6, '#eee')
+    fill(c, 0, 19, 350, h, '#cc241d')
+    text(c, 'Exit', 50, 148, 135)
+    text(c, '↑  Street', 419, 146, 114)
+  })
+  const fare = view.paint('fare', 480, 968, (c, w, h) => {
+    fill(c, 0, 0, w, h, '#26343b')
+    fill(c, 0, 9, w, 93, '#0b151d')
+    text(c, 'Fares & tickets', 25, 55, 54)
+    fill(c, 33, 151, 412, 319, '#0e1112')
+    fill(c, 48, 168, 382, 279, '#12638a')
+    text(c, 'Welcome', 239, 240, 56, '#efefef', 'center')
+    fill(c, 96, 338, 287, 73, '#ffcb25')
+    text(c, 'Touch to start', 240, 377, 30, '#111113', 'center')
+    for (let i = 0; i < 4; i++) {
+      fill(c, 46, 514 + i * 87, 222, 52, '#111516')
+      fill(c, 57, 524 + i * 87, 197, 5, '#95948c')
+      fill(c, 289, 514 + i * 87, 36, 36, '#acb2af')
+      fill(c, 374, 527 + i * 87, 38, 11, '#68ee8e')
+    }
+    fill(c, 0, 885, w, 55, '#e3af1e')
+  })
+  return { dir, transfer, mosaic, board, art, exit, fare }
+}
+
+export function cockpitLabels(view) {
+  const { p, spec } = view.sim
+  const print = (name, label, width = 440) => {
+    view.paint(name, width, 96, (c, w, h) => {
+      fill(c, 0, 0, w, h, '#11181c')
+      c.strokeStyle = '#8a918c'
+      c.lineWidth = 4
+      c.strokeRect(4, 4, w - 8, h - 8)
+      text(c, label, w / 2, h * 0.54, 63, '#f5f3dc', 'center', w - 47)
+    })
+  }
+  print('open', 'OPEN', 209)
+  print('close', 'CLOSE', 239)
+  print('doors', 'DOORS', 272)
+  print('power', 'POWER', 308)
+  print('brake', 'BRAKE', 308)
+  print('cabType', spec.model + '  /  ' + (p.direction === 'N' ? 'NORTH' : 'SOUTH'), 563)
+  print('lever', 'CONTROLLER', 577)
+  view.paint('switches', 1280, 190, (c, w, h) => {
+    fill(c, 0, 0, w, h, '#202525')
+    ;['PANEL', 'LIGHTS', 'HVAC', 'WIPER', 'RADIO', 'PA', 'FAN', 'HEAT'].forEach((n, j) => {
+      const x = 160 * j + 80
+      text(c, n, x, 89, 38, '#f4f1d9', 'center', 144)
+      fill(c, x - 59, 135, 118, 4, '#bdbeb2')
+      fill(c, x + 79, 2, 1, h - 4, '#727871')
+    })
+  })
+  view.paint('radio', 750, 920, (c, w, h) => {
+    fill(c, 0, 0, w, h, '#151c20')
+    for (let i = 0; i < 17; i++) {
+      fill(c, 50, 57 + i * 18, 360, 9, '#010307')
+      fill(c, 50, 61 + i * 18, 360, 2, '#373e40')
+    }
+    fill(c, 442, 52, 249, 282, '#0b0d0f')
+    fill(c, 456, 64, 221, 256, '#303636')
+    text(c, 'NYCT', 568, 142, 56, '#d1d4ce', 'center')
+    text(c, 'RADIO', 568, 220, 31, '#b1bac2', 'center')
+    fill(c, 42, 392, 655, 144, '#06080a')
+    fill(c, 61, 409, 614, 103, '#6a9180')
+    text(c, 'CH 03      ' + spec.model, 84, 464, 64, '#12191a', 'left', 560, 'monospace')
+    for (let j = 0; j < 3; j++)
+      for (let i = 0; i < 6; i++) {
+        const x = 49 + i * 109,
+          y = 592 + 91 * j
+        fill(c, x, y, 95, 77, '#080c0d')
+        fill(c, x + 4, y + 3, 83, 70, i === 5 && j === 2 ? '#995029' : '#565b5a')
+        text(c, (i + j * 6 + 1).toString().padStart(2, '0'), x + 47, y + 40, 35, '#eee', 'center')
+      }
+  })
+  view.paint('leverPlate', 448, 704, (c, w, h) => {
+    fill(c, 0, 0, w, h, '#242728')
+    for (let i = 0; i < 11; i++) {
+      const y = 50 + i * 60
+      fill(c, 30, y, i === 5 ? 74 : 39, 6, i <= 4 ? '#f1c263' : '#d8d7d2')
+      fill(c, 348, y, 43, 6, '#d8d7d2')
+      text(c, i < 5 ? 'P' + (5 - i) : i === 5 ? 'N' : 'B' + (i - 5), 124, y, 37, '#eeefdd', 'center')
+    }
+    fill(c, 198, 47, 101, 605, '#080a0c')
+  })
+}
+
+export function panelMonitor(view) {
+  let c, last
+  view.paint('monitor', 1000, 642, (ctx) => {
+    c = ctx
+  })
+  return function (s) {
+    const left = Math.round(Math.max(0, s.remaining))
+    const key = [left, s.i, s.power, s.open, s.assist, Math.round(s.speed * mph)].join()
+    if (last === key) return
+    last = key
+    const stop = view.data.stops[s.p.stops[s.i]][0]
+    fill(c, 0, 0, 1000, 642, '#091217')
+    fill(c, 0, 0, 1000, 106, '#164153')
+    text(c, s.spec.model + '   /   TRAIN STATUS', 39, 55, 43, '#c7f4fa')
+    text(c, s.assist ? 'ASSIST' : 'MANUAL', 962, 55, 36, '#a3ebca', 'right')
+    badge(c, s.p.line, 104, 206, 64)
+    text(c, s.p.dest, 211, 209, 58, '#fff', 'left', 723)
+    fill(c, 39, 303, 912, 2, '#405156')
+    text(c, s.aligned ? 'AT STATION' : 'NEXT STATION', 43, 365, 36, '#91afba')
+    text(c, stop, 41, 433, 56, '#effbf9', 'left', 657)
+    text(c, Math.round(left * 3.281) + ' FT', 953, 428, 49, '#a1ffc4', 'right', 220, 'monospace')
+    for (let i = 0; i < 11; i++)
+      fill(
+        c,
+        42 + 84 * i,
+        524,
+        74,
+        53,
+        i === s.power + 5 ? (i < 5 ? '#e47b54' : i === 5 ? '#c9c4a8' : '#57d39f') : '#354449',
+      )
+    text(c, 'BRAKE', 42, 606, 26, '#f09c76')
+    text(c, 'COAST', 500, 606, 26, '#dbcfa4', 'center')
+    text(c, 'POWER', 947, 606, 26, '#8bfaba', 'right')
+    view.images.get('monitor').needsUpdate = true
+  }
+}

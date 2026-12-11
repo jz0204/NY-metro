@@ -1,0 +1,5 @@
+# Optional, for regenerating directional tracks and outdoor buildings.
+osmium>=4.0
+numpy>=1.26
+scipy>=1.12
+shapely>=2.0

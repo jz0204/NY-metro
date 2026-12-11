@@ -1,0 +1,9 @@
+*.gz binary
+*.webp binary
+*.woff2 binary
+*.mp4 binary
+*.bin binary
+*.pb binary
+site/** linguist-generated=true
+site/assets/** -diff
+downloads/*.html -diff linguist-generated=true

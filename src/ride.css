@@ -1,0 +1,814 @@
+.ride,
+.ride canvas,
+.modal {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ride {
+  background: #080c13;
+  isolation: isolate;
+}
+.ride canvas {
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.ride canvas:active {
+  cursor: grabbing;
+}
+.ride:after {
+  position: absolute;
+  content: '';
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 80px #0005;
+  background: linear-gradient(#050b1440, transparent 19%, transparent 80%, #03070c55);
+}
+.rideTop,
+.rideBottom {
+  position: absolute;
+  z-index: 1;
+  left: var(--pad);
+  right: var(--pad);
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  pointer-events: none;
+  gap: 10px;
+}
+.glass {
+  background: #0d121adf;
+  backdrop-filter: blur(22px);
+  border: 1px solid #ffffff26;
+  box-shadow: 0 5px 20px #0005;
+  pointer-events: auto;
+  border-radius: 15px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+}
+.rideTop {
+  top: var(--pad);
+}
+.rideBottom {
+  bottom: var(--pad);
+  align-items: end;
+}
+.trip {
+  padding-left: 9px;
+  min-width: 0;
+}
+.trip div,
+.progress {
+  min-width: 0;
+}
+.trip strong,
+.progress > strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 16px;
+  letter-spacing: -0.3px;
+}
+.trip small,
+.progress small {
+  display: block;
+  color: #bdc5cf;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.viewControls {
+  padding: 7px 10px;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  position: relative;
+}
+.viewControls > button:first-child {
+  padding: 7px;
+}
+.viewControls > button:hover,
+.cameraMenu button:hover,
+.rideActions button:hover {
+  color: var(--gold);
+}
+.rate {
+  color: var(--gold);
+  width: 36px;
+}
+.cameraMenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  width: 100%;
+}
+.cameraMenu button {
+  justify-content: space-between;
+  padding: 15px 20px;
+  width: 100%;
+}
+.hud {
+  gap: 18px;
+  padding: 17px 22px;
+  min-width: 0;
+}
+.speed {
+  font-size: 12px;
+  color: #b4bdca;
+  text-align: center;
+  font-weight: 600;
+  width: 62px;
+}
+.speed span {
+  display: block;
+  font-size: 43px;
+  font-weight: 660;
+  letter-spacing: -2.8px;
+  line-height: 1.13;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.progress {
+  width: 245px;
+  border-left: 1px solid #fff3;
+  padding-left: 18px;
+}
+.progress > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.progress > div > small {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1.3px;
+  margin: 0;
+}
+.progress > div > strong {
+  font: 12px Plex;
+}
+.progress > strong {
+  margin-block: 5px 12px;
+}
+.segment {
+  height: 4px;
+  background: #fff2;
+  border-radius: 9px;
+  margin: 6px 0 10px;
+}
+.segment span {
+  height: 100%;
+  border-radius: 9px;
+  background: var(--line);
+  position: relative;
+}
+.segment span:after {
+  position: absolute;
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: #fff;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  right: -4px;
+  top: -3px;
+}
+.drive {
+  flex-direction: column;
+  width: 330px;
+  gap: 5px;
+  flex: none;
+  font-size: 13px;
+  padding: 14px 16px 16px;
+}
+.notches,
+.notches input,
+.controls {
+  width: 100%;
+}
+.notches > div,
+.controls,
+.keyRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  justify-content: space-between;
+}
+.notches span {
+  font-weight: 600;
+  color: #bbc5d3;
+  font-size: 12px;
+}
+.notches strong {
+  color: var(--gold);
+}
+.notches input {
+  accent-color: var(--gold);
+  margin: 7px 0;
+  cursor: pointer;
+}
+.controls button {
+  background: #ffffff14;
+  height: 37px;
+  border-radius: 7px;
+  flex: 1;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.controls button:hover {
+  background: #ffffff2b;
+}
+.controls button.illuminated {
+  background: var(--gold);
+  color: black;
+}
+.illuminated kbd {
+  color: black;
+  border-color: #0004;
+}
+.controls kbd {
+  font-size: 11px;
+}
+.rideActions {
+  height: 50px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.modal {
+  display: grid;
+  place-items: center;
+  background: #05091275;
+  z-index: 4;
+}
+.modal .panel {
+  width: min(365px, 90vw);
+  max-height: 90dvh;
+  overflow: auto;
+}
+.keyRow {
+  font-size: 13px;
+  padding: 4px 0;
+}
+.modal .primary {
+  width: 100%;
+  margin-top: 10px;
+}
+@media (max-width: 799px) {
+  .rideTop,
+  .rideBottom {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .rideTop {
+    align-items: center;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .trip,
+  .viewControls {
+    padding: 5px 10px;
+    max-width: 100%;
+  }
+  .drive,
+  .hud {
+    width: min(100%, 380px);
+    padding: 10px 13px;
+  }
+  .hud {
+    gap: 12px;
+  }
+  .progress {
+    width: auto;
+    flex: 1;
+    padding-left: 12px;
+  }
+  .rideBottom {
+    gap: 7px;
+  }
+  .speed span {
+    font-size: 34px;
+  }
+  .progress > strong {
+    margin: 4px 0 6px;
+    font-size: 14px;
+  }
+  .segment {
+    margin: 3px 0 6px;
+  }
+  .controls button {
+    height: 32px;
+  }
+  .drive {
+    gap: 0;
+  }
+  .viewControls {
+    font-size: 12px;
+    gap: 0;
+  }
+  .viewControls .icon {
+    width: 31px;
+    height: 31px;
+  }
+}
+@media (max-height: 520px) {
+  .rideTop,
+  .rideBottom {
+    flex-wrap: nowrap;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  .trip,
+  .hud,
+  .drive {
+    width: 47%;
+  }
+  .hud,
+  .drive {
+    padding: 8px 11px;
+  }
+}
+
+.walkButton {
+  padding: 8px 6px;
+  gap: 5px;
+}
+.clean .rideTop,
+.clean .rideBottom,
+.clean .walkStick {
+  display: none;
+}
+.showHud {
+  position: absolute;
+  top: var(--pad);
+  right: var(--pad);
+  z-index: 2;
+  padding: 12px;
+  opacity: 0.22;
+}
+.showHud:hover {
+  opacity: 1;
+}
+.walkActions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 13px;
+  max-width: 100%;
+}
+.walkActions > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.walkHints {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #c7ced8;
+  padding: 0 3px;
+}
+.walkHints kbd {
+  font-family: inherit;
+  font-size: 10.5px;
+  letter-spacing: 0.25px;
+  color: #eee;
+}
+.walkHints kbd:nth-child(2) {
+  margin-left: 7px;
+}
+.walkActions button,
+.rideActions button {
+  white-space: nowrap;
+  flex: auto;
+  font-size: 13px;
+  font-weight: 620;
+  padding: 0 13px;
+  height: 37px;
+  border-radius: 8px;
+  gap: 6px;
+}
+.walkActions button,
+.rideActions button:first-child {
+  background: #ffffff15;
+}
+.walkActions button:hover,
+.rideActions button:first-child:hover {
+  background: #ffffff29;
+}
+.walkActions .illuminated {
+  background: var(--gold);
+  color: #11151a;
+}
+.walkActions .illuminated:hover {
+  background: #ffdb54;
+}
+.walkActions svg {
+  width: 17px;
+  height: 17px;
+}
+.walkActions button kbd {
+  font-size: 10px;
+}
+.rideActions {
+  padding: 7px;
+  gap: 2px;
+}
+.walkMobile,
+.walkStick {
+  display: none;
+}
+.walkStick {
+  border-radius: 50%;
+  background: #0c11194f;
+  border: 1px solid #ffffff55;
+  box-shadow: inset 0 0 14px #10141933;
+  z-index: 2;
+  width: 91px;
+  height: 91px;
+  position: absolute;
+  bottom: calc(183px + var(--pad));
+  left: 28px;
+  touch-action: none;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+}
+.walkStick div {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #ffffffe3;
+  box-shadow: 0 4px 12px #0005;
+  pointer-events: none;
+}
+@media (pointer: coarse), (max-width: 799px) {
+  .walkStick {
+    display: flex;
+  }
+  .walkMobile {
+    display: inline;
+  }
+  .walkDesktop,
+  .walkActions kbd {
+    display: none;
+  }
+  .walkActions {
+    padding: 9px;
+    gap: 7px;
+    width: min(380px, 100%);
+  }
+  .walkActions button {
+    font-size: 12px;
+    padding: 0 8px;
+    gap: 4px;
+  }
+}
+@media (max-width: 799px) {
+  .rideTop .viewControls {
+    max-width: 100%;
+    flex-shrink: 1;
+    padding: 4px 6px;
+    gap: 0;
+  }
+  .viewControls .walkButton {
+    font-size: 0;
+    gap: 0;
+    width: 29px;
+  }
+  .walkActions button {
+    height: 34px;
+  }
+  .viewControls > button:first-child {
+    padding: 7px 4px;
+    gap: 4px;
+  }
+  .walkHints {
+    font-size: 11px;
+  }
+}
+@media (max-width: 380px) {
+  .rideTop .viewControls .icon {
+    width: 27px;
+  }
+  .viewControls .rate {
+    width: 28px;
+  }
+}
+@media (max-height: 520px) {
+  .walkStick {
+    width: 80px;
+    height: 80px;
+    bottom: 112px;
+  }
+  .walkActions {
+    width: 49%;
+    min-width: 0;
+  }
+  .walkActions button {
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .walkActions kbd,
+  .walkDesktop {
+    display: none;
+  }
+  .walkActions .walkHints {
+    display: none;
+  }
+  .walkActions svg {
+    width: 15px;
+  }
+  .walkActions > div {
+    gap: 4px;
+  }
+  .rideTop .viewControls {
+    padding: 4px 6px;
+  }
+  .trip {
+    flex: 1;
+  }
+}
+
+.railGuide {
+  position: absolute;
+  left: var(--pad);
+  top: calc(var(--pad) + 74px);
+  z-index: 1;
+  border-radius: 11px;
+  gap: 10px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 570;
+  color: #eaebed;
+  pointer-events: none;
+}
+.railGuide strong {
+  background: #eff0e9;
+  color: #12131b;
+  padding: 3px 6px;
+  border-radius: 5px;
+  font-size: 14px;
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+}
+.railGuide strong.fast {
+  background: #ff704c;
+  color: #160a05;
+}
+.railGuide span + span {
+  border-left: 1px solid #ffffff36;
+  padding-left: 10px;
+}
+.railGuide small {
+  font-size: 10px;
+}
+.clean .railGuide {
+  display: none;
+}
+@media (max-width: 799px) and (min-height: 521px) {
+  .railGuide {
+    top: calc(var(--pad) + 103px);
+    font-size: 11px;
+  }
+}
+@media (max-height: 520px) {
+  .railGuide {
+    top: calc(var(--pad) + 64px);
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+}
+
+.cameraMenu kbd {
+  font-size: 11px;
+}
+
+.tripMap {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--pad) + 61px);
+  right: var(--pad);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  overflow: hidden;
+  width: min(327px, 100% - var(--pad) * 2);
+  padding: 0;
+  background: #0d121af2;
+  font-size: 13px;
+}
+.tripMap header,
+.tripMap header strong,
+.tripMapStatus,
+.tripHeadline,
+.tripTransfer,
+.tripChanges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tripMap header {
+  padding: 4px 6px 4px 14px;
+  gap: 4px;
+}
+.tripMap header strong {
+  margin-right: auto;
+  font-size: 14px;
+}
+.tripMap .icon {
+  width: 31px;
+  height: 31px;
+}
+.tripMap .icon svg {
+  width: 16px;
+  height: 16px;
+}
+.tripMapStatus {
+  font-size: 11px;
+  margin-right: 6px;
+  gap: 4px;
+  color: #c3cbd7;
+}
+.tripMapStatus.Live {
+  color: #51edb5;
+}
+.tripMapStatus.Mixed {
+  color: var(--gold);
+}
+.tripViewport {
+  position: relative;
+  height: clamp(100px, 26vh, 207px);
+  isolation: isolate;
+}
+.miniZoom {
+  display: grid;
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  background: #0a0e17eb;
+  border-radius: 9px;
+}
+.tripCredit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  text-decoration: none;
+  color: #c1c5c8;
+  background: #0d121abf;
+  font-size: 9px;
+  padding: 3px 6px;
+}
+.tripMap section {
+  padding: 12px 14px;
+}
+.tripHeadline div,
+.tripHeadline strong,
+.tripHeadline small,
+.tripTransfer > span:nth-child(2) {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  min-width: 0;
+  display: block;
+}
+.tripHeadline b {
+  margin-left: auto;
+  color: var(--gold);
+  white-space: nowrap;
+  font-size: 12px;
+}
+.tripMap section small {
+  color: #b6c0ce;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.tripMap .tripFoot {
+  display: block;
+  margin-top: 8px;
+}
+.tripTransfer {
+  padding: 6px 0 0;
+  width: 100%;
+  font-size: 12px;
+  font-weight: 560;
+  justify-content: flex-start;
+}
+.tripTransfer small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.tripTransfer:hover,
+.tripHeadline button:hover {
+  color: var(--gold);
+}
+.tripChanges {
+  margin-top: 9px;
+}
+.tripChanges button {
+  width: 50%;
+  height: 31px;
+  border-radius: 7px;
+  font-weight: 650;
+}
+.tripChanges button:first-child {
+  background: #ffffff1c;
+}
+@media (max-width: 799px) and (min-height: 521px) {
+  .tripMap {
+    top: calc(var(--pad) + 104px);
+  }
+  .tripViewport {
+    height: clamp(90px, 23vh, 175px);
+  }
+  .viewControls .icon[title='Center camera'] {
+    display: none;
+  }
+}
+@media (max-height: 630px) {
+  .tripMap {
+    max-height: calc(100% - 95px);
+    overflow: auto;
+    width: min(292px, 100% - 36px);
+  }
+  .tripViewport {
+    height: 105px;
+    flex-shrink: 0;
+  }
+  .tripMap section {
+    padding: 7px 10px;
+  }
+  .tripMap .tripFoot {
+    display: none;
+  }
+}
+@media (max-height: 520px) {
+  .tripMap {
+    width: min(265px, 46vw);
+    max-height: calc(100dvh - 2 * var(--pad) - 177px);
+  }
+  .tripMap header {
+    padding-top: 1px;
+    padding-bottom: 1px;
+  }
+  .tripViewport {
+    height: clamp(75px, 100dvh - 305px, 136px);
+  }
+  .tripMap section {
+    padding: 5px 10px;
+  }
+}
+@media (max-width: 740px) and (max-height: 520px) {
+  .viewControls .icon[title='Center camera'],
+  .viewControls .walkButton {
+    display: none;
+  }
+}
+.reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  border: 1px solid #13151bd0;
+  background: #fffffff2;
+  box-shadow: 0 1px 4px #0006;
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+}
+.reticle.actionable {
+  width: 11px;
+  height: 11px;
+  box-shadow: 0 1px 7px #000b;
+  border: 2px solid var(--gold);
+  background: transparent;
+}
+.reticle span {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0a101ada;
+  font-size: 12px;
+  white-space: nowrap;
+  font-weight: 620;
+  border-radius: 7px;
+  padding: 6px 10px;
+}
+.freeLook span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (pointer: coarse) {
+  .cameraMenu .freeLook {
+    display: none;
+  }
+}
