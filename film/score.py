@@ -381,7 +381,13 @@ def compose():
         harmony(a, b, ch, 0.093 if a < 27 else 0.113, 1 if a < 24 else 2, k % 2 * 4)
     rhythm(22, 24, 0.68, -1)
     rhythm(24, 27.34, 0.792, 1)
-    rhythm(28.5, 31.99, 0.96, 2)
+    # Keep the backbeat under the controller clicks and lead into the roll.
+    snare(drums, 27.5, 0.56)
+    hat(drums, 27.75, 0.47)
+    rhythm(28, 32, 0.924, 2)
+    kick(drums, 32, 0.84)
+    kick(drums, 32.5, 0.67)
+    kick(drums, 33, 0.78)
     for a, n in [
         (22, 71),
         (22.76, 67),
@@ -396,7 +402,7 @@ def compose():
     ]:
         bell(top, a, n, 0.066, -0.116, 0.865)
     swell(atmos, 27.49, 1.82, 0.66, 0.31)
-    kick(drums, 27.5, 0.98, True)
+    kick(drums, 27.5, 0.65, True)
     rise(top, 28.51, 79, 0.082, 0.79, 0.44)
     hit(atmos, 28.5, 0.64, 36)
     pad(padbus, 32, 1.5, [50, 57, 62, 66, 69, 76], 0.086, True, 0.166, 0.581)
@@ -415,17 +421,27 @@ def compose():
             (34.5, 35.5, "G"),
             (35.5, 36.5, "A"),
             (36.5, 37.5, "C2"),
-            (37.5, 39.0, "D"),
-            (39.0, 41.5, "G2"),
+            (37.5, 39.5, "D"),
+            (39.5, 41.5, "G2"),
             (41.5, 43.5, "D"),
             (43.5, 45.5, "C"),
             (45.5, 47.5, "Em2"),
         ]
     ):
-        harmony(a, b, ch, 0.125 if a < 45 else 0.087, 3 if a < 43 else 2, k % 2 * 2)
-    rhythm(33.5, 38.75, 1.05, 2)
-    rhythm(39.0, 45.24, 1.062, 2)
-    rhythm(45.5, 47.19, 0.761, 1)
+        gain = 0.125 if a < 43 else (0.115 if a < 45 else 0.102)
+        harmony(a, b, ch, gain, 3 if a < 43 else 2, k % 2 * 2)
+    # Eight bars at 120 BPM from the montage through the title chord.
+    # The shot at 39 lands on beat four, a pickup into G on the next downbeat.
+    rhythm(33.5, 43.5, 1.035, 2)
+    rhythm(43.5, 45.5, 0.953, 2)
+    rhythm(45.5, 47.5, 0.819, 1)
+    kick(drums, 47.5, 0.77, True)
+    hat(drums, 47.75, 0.52)
+    snare(drums, 48, 0.59)
+    hat(drums, 48.25, 0.41, True)
+    kick(drums, 48.5, 0.56)
+    hat(drums, 48.75, 0.36)
+    snare(drums, 49, 0.32)
     for a in [33.5, 34.5, 35.5, 36, 36.5, 37.0]:
         hit(atmos, a, 0.69 if a == 33.5 else 0.36, 28 if a < 35.5 else 36)
         swell(atmos, a, 0.351, 0.435, 0.21, 0.4, (-1) ** int(2 * a) * 0.84)
@@ -438,9 +454,9 @@ def compose():
         (37.017, 76),
         (37.52, 78),
         (38.23, 81),
-        (39.015, 83),
-        (39.76, 79),
-        (40.528, 86),
+        (39.51, 83),
+        (40.25, 79),
+        (41.01, 86),
         (41.504, 81),
         (42.23, 78),
         (42.998, 74),
@@ -448,25 +464,33 @@ def compose():
         (44.24, 76),
         (45.51, 83),
         (46.24, 79),
+        (47.01, 76),
+        (47.51, 79),
+        (48.25, 76),
+        (49.01, 74),
     ]:
-        bell(top, a, n, 0.069, 0.145, 1.075)
-        pluck(top, a + 0.007, n - 12, 0.069, -0.107, 0.557, 0.72)
+        velocity = 0.069 if a < 47 else 0.054
+        bell(top, a, n, velocity, 0.145, 1.075)
+        pluck(top, a + 0.007, n - 12, velocity, -0.107, 0.557, 0.72)
     for i in range(14):
         hat(drums, 37.25 + i * 0.125, 0.222 + i * 0.05)
-    swell(atmos, 38.99, 2.18, 1.07)
-    hit(atmos, 39.0, 0.89, 31)
+    swell(atmos, 38.99, 2.18, 0.78)
+    hit(atmos, 39.0, 0.38, 38)
+    hit(atmos, 39.5, 0.57, 31)
     swell(atmos, 41.5, 1.23, 0.484)
     swell(atmos, 43.46, 0.94, 0.39)
     hit(atmos, 45.51, 0.37, 28)
     # Resolve the door interval to the major theme and leave air after the logo.
-    swell(atmos, 48.0, 1.496, 0.738, 0.54)
-    rise(top, 48.0, 74, 0.109, 1.39, -0.31)
-    hit(atmos, 48.0, 1.0, 36)
-    harmony(48.0, 49.5, "C2", 0.087, 2)
+    # Carry the common G and D across the opening doors and into the ident.
+    pad(padbus, 44.75, 5.02, [55, 62, 67, 74], 0.048, False, 1.45, 1.72)
+    harmony(47.5, 49.5, "C2", 0.098, 2)
+    swell(atmos, 48.0, 1.496, 0.43, 0.81)
+    rise(top, 49.5, 74, 0.072, 1.56, -0.31)
+    hit(atmos, 48.0, 0.32, 36)
     pad(padbus, 49.5, 2.08, [43, 50, 55, 59, 62, 69, 71], 0.126, True, 0.167, 2.18)
     low(bass, 49.5, 2.1, 31, 0.138, 0.033)
-    hit(atmos, 49.5, 0.9, 31)
-    kick(drums, 49.5, 0.934, True)
+    hit(atmos, 49.5, 0.71, 31)
+    kick(drums, 49.5, 0.8, True)
     for i, n in enumerate([55, 62, 67, 71, 74, 79]):
         pluck(keys, 49.5 + i * 0.024, n, 0.082, -0.22 + 0.071 * i, 0.733)
     bell(top, 49.515, 83, 0.073, -0.12, 0.758)
@@ -546,12 +570,12 @@ def harmonics():
         (34.5, [43, 50, 59, 67, 74], 0.072, 1.0),
         (35.5, [45, 52, 60, 64, 72], 0.067, 1.0),
         (36.5, [48, 55, 59, 67, 71], 0.077, 1.0),
-        (37.5, [50, 57, 62, 66, 74], 0.073, 1.5),
-        (39.0, [43, 50, 59, 62, 71, 79], 0.087, 2.5),
+        (37.5, [50, 57, 62, 66, 74], 0.073, 2.0),
+        (39.5, [43, 50, 59, 62, 71, 79], 0.082, 2.0),
         (41.5, [50, 57, 62, 69, 78], 0.074, 2.0),
         (43.5, [48, 55, 62, 67, 76], 0.066, 2.0),
-        (45.5, [40, 55, 62, 67, 71], 0.054, 1.79),
-        (48.0, [48, 55, 62, 67, 71], 0.063, 1.5),
+        (45.5, [40, 55, 62, 67, 71], 0.063, 2.0),
+        (47.5, [48, 55, 62, 67, 71], 0.065, 2.0),
         (49.5, [43, 55, 62, 67, 71, 74], 0.069, 2.75),
     ]:
         strings(a, n, d, g)
@@ -574,7 +598,7 @@ def harmonics():
             35.5,
             36.5,
             37.5,
-            39.0,
+            39.5,
             41.5,
             43.5,
             45.5,
@@ -960,19 +984,21 @@ def run():
     def load(name, f):
         if "refresh" not in sys.argv and (directory / name).is_file():
             return sf.read(directory / name, dtype="float32")[0]
-        y = f()
+        # Render at the same precision whether the stems are cached or new.
+        y = f().astype("float32", copy=False)
         write(name, y)
         return y
 
-    music = load("music.wav", compose)
-    extra = load("harmonics.wav", harmonics)
-    if "refresh" in sys.argv or "fx" in sys.argv or not (directory / "rails.wav").is_file():
+    music = load("music-v2.wav", compose)
+    extra = load("harmonics-v2.wav", harmonics)
+    if "refresh" in sys.argv or "fx" in sys.argv or not all(
+        (directory / stem).is_file() for stem in ("pa.wav", "rails.wav")
+    ):
         pa, fx = station_foley()
         write("pa.wav", pa)
         write("rails.wav", fx)
-    else:
-        pa = sf.read(directory / "pa.wav")[0]
-        fx = sf.read(directory / "rails.wav")[0]
+    pa = sf.read(directory / "pa.wav")[0]
+    fx = sf.read(directory / "rails.wav")[0]
     x = timeline
     under = curve(
         x,
@@ -1007,27 +1033,29 @@ def run():
         28.47,
         1.0,
         31.756,
-        0.879,
+        0.935,
         32.72,
-        0.701,
+        0.902,
         33.376,
         0.98,
         38.17,
         1.0,
-        39.045,
-        1.075,
+        39.5,
+        1.014,
         42.46,
-        1.0,
+        0.98,
         43.49,
-        0.761,
+        0.902,
         45.4,
-        0.78,
-        47.35,
-        0.87,
-        47.93,
+        0.9,
+        47.5,
+        0.96,
+        49.1,
         1.0,
-        49.4,
-        1.0,
+        49.51,
+        0.926,
+        50.0,
+        0.96,
         51.6,
         0.86,
         54.0,
@@ -1068,7 +1096,9 @@ def run():
         28.53,
         0.971,
         31.97,
-        1.11,
+        1.01,
+        32.61,
+        0.736,
         33.504,
         0.876,
         37.225,
@@ -1076,9 +1106,17 @@ def run():
         39.0,
         0.95,
         41.576,
-        1.01,
+        0.78,
+        42.23,
+        0.675,
         43.46,
-        1.04,
+        0.92,
+        45.46,
+        0.9,
+        46.55,
+        0.753,
+        47.2,
+        0.97,
         48.0,
         1.0,
         52,

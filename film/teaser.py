@@ -10,29 +10,38 @@ import soundfile as sf
 from edit import movie, work, cuts, correct, part, fps, W, H
 
 
+def soundtrack():
+    # Bring in the last C chord a beat before the picture cut, then
+    # let the original motor trail across the title for one more beat.
+    track, sr = sf.read(movie / "audio" / "master.wav", always_2d=True)
+    master = track[: 30 * sr].copy()
+    n = round(sr * 0.37)
+    k = 24 * sr
+    beat = sr // 2
+    start = k - beat
+    source = 48 * sr - beat
+    blend = np.linspace(0, np.pi / 2, n)[:, None]
+    master[start - n : start] = master[start - n : start] * np.cos(blend) + track[
+        source - n : source
+    ] * np.sin(blend)
+    master[start:] = track[source:]
+    ambience, _ = sf.read(movie / "audio" / "rails.wav", always_2d=True)
+    fade = np.concatenate((1 - np.cos(blend), np.linspace(1, 0, 2 * beat)[:, None]))
+    tail = slice(start - n, k + beat)
+    master[tail] += ambience[tail] * 0.43 * fade
+    master *= min(1, 0.823 / np.max(np.abs(master)))
+    sound = work / "identity.wav"
+    sf.write(sound, master, sr, subtype="PCM_24")
+    return sound
+
+
 def make_teaser(dest):
     timeline = [(a, b) for a, b in cuts if b <= 576 or a >= 1152]
     assert sum(b - a for a, b in timeline) == 30 * fps
     for a, b in timeline:
         if not correct(a, b):
             raise FileNotFoundError(part(a, b))
-    # The two climaxes are on the same beat of the door-note motif.
-    # Carry the tail of the motor underneath the resolve.
-    track, sr = sf.read(movie / "audio" / "master.wav", always_2d=True)
-    master = track[: 30 * sr].copy()
-    n = round(sr * 0.43)
-    k = 24 * sr
-    blend = np.linspace(0, 1, n)[:, None]
-    master[k - n : k] = master[k - n : k] * np.cos(blend * np.pi * 0.5) + track[
-        48 * sr - n : 48 * sr
-    ] * np.sin(blend * np.pi * 0.5)
-    master[k:] = track[48 * sr :]
-    ambience, _ = sf.read(movie / "audio" / "rails.wav", always_2d=True)
-    tail = sr // 2
-    master[k : k + tail] += ambience[k : k + tail] * 0.14 * np.linspace(1, 0, tail)[:, None]
-    master *= min(1, 0.823 / np.max(np.abs(master)))
-    sound = work / "identity.wav"
-    sf.write(sound, master, sr, subtype="PCM_24")
+    sound = soundtrack()
     streams = "concat:" + "|".join(str(part(a, b)) for a, b in timeline)
     temp = dest.with_suffix(".assembling.mp4")
     cmd = [
