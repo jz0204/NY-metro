@@ -4,13 +4,13 @@ Every line. Every station. Your train.
 
 **[Play NYC Subway Simulator in your browser](https://nyc-subway-simulator.vercel.app/)**
 
-[![Watch the 54-second NYC Subway Simulator trailer](film/poster.jpg)](downloads/MetroSim-NYC-Trailer.mp4?raw=true)
+[![Watch the 54-second NYC Subway Simulator trailer](film/poster.jpg)](https://nyc-subway-simulator.vercel.app/trailer.mp4)
 
 Follow New York subway trains on a live map, walk the platforms, ride in the passenger car or drive from the cab. All playable views are first-person. The simulator runs in a browser with WebGL 2 and Web Audio. A recent desktop browser with hardware acceleration gives the best image and frame rate.
 
 ## Play
 
-[Download the browser game](downloads/MetroSim-NYC.html?raw=true) · [Watch the trailer](downloads/MetroSim-NYC-Trailer.mp4?raw=true) · [English captions](downloads/MetroSim-NYC-Trailer.en.vtt) · [30-second first look](downloads/MetroSim-NYC-First-Look.mp4?raw=true)
+[Download the browser game](downloads/MetroSim-NYC.html?raw=true) · [Download the trailer](https://nyc-subway-simulator.vercel.app/trailer.mp4) · [High-bitrate MP4](https://nyc-subway-simulator.vercel.app/trailer-hq.mp4) · [English captions](downloads/MetroSim-NYC-Trailer.en.vtt) · [30-second first look](https://nyc-subway-simulator.vercel.app/first-look.mp4)
 
 Open the downloaded HTML file in your browser to play. The [trailer](film/) combines captured browser gameplay with cinematic shots rendered offline from an earlier build.
 
@@ -98,7 +98,7 @@ To regenerate the eight commuter models and their texture atlas, install `script
 
 The Vercel project `nyc-subway-simulator` is connected to `jz0204/NY-metro`. Push changes to `main` to update [the live game](https://nyc-subway-simulator.vercel.app/). Check **Deployments** for the commit SHA and **Ready** status. Other branches can have their own preview URLs.
 
-Vercel reads `vercel.json`, installs the locked dependencies and runs `npm run build:site`. Only `dist/site` is published. The browser requests live data directly from the MTA. No API keys or server functions are required. The standalone downloads and trailer remain on GitHub.
+Vercel reads `vercel.json`, installs the locked dependencies and runs `npm run build:site`. Only `dist/site` is published. The browser requests live data directly from the MTA. No API keys or server functions are required. The standalone HTML stays on GitHub. The Vercel build also runs `scripts/publish-trailers.sh` to publish three MP4 files. The game never requests them during play. When replacing the high-bitrate master, regenerate its two parts with `split --bytes=72MiB --numeric-suffixes=1 master.mp4 downloads/high-bitrate/trailer.mp4.part-`.
 
 To deploy a fork, import your repository in [Vercel](https://vercel.com/new). Keep the root directory at the repository root. For an existing project, use **Settings → Git** to connect your repository.
 

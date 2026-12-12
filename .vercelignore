@@ -2,6 +2,6 @@
 .openai/
 .venv/
 dist/
-downloads/
+downloads/*.html
 film/
 site/
