@@ -60,6 +60,8 @@ const walkKeys = [
   ['L', 'Free look with mouse'],
   ['E', 'Board or step out'],
   ['V', 'Sit or stand up'],
+  ['4 / 5', 'Sit facing a left or right window'],
+  ['Z', 'Crouch or stand'],
   ['T', 'Transfers at this station'],
   ['R / G', 'Replay arrival / let train leave'],
   ['F / X', 'Walk / train front'],
@@ -265,6 +267,12 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
   const stand = (target) => {
     if (!walker.outside) walker.seat(target)
   }
+  const windowSeat = (side, z) => {
+    if (walker.outside) return
+    changeCamera('Passenger')
+    walker.windowSeat(side, z)
+    repaint()
+  }
   const restart = () => {
     const atStation = walker.outside
     s.reset(s.finished ? 0 : atStation ? s.stationIndex : s.aligned ? s.i : s.i - 1)
@@ -365,6 +373,9 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
         KeyV: () => {
           if (walking) stand()
         },
+        KeyZ: () => {
+          if (walking && !walker.sitting) walker.crouch = !walker.crouch
+        },
         KeyF: () => changeCamera('Passenger'),
         KeyH: () => setClean(!clean),
         KeyL: freeLook,
@@ -376,6 +387,8 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
         Digit1: () => changeCamera('Cab'),
         Digit2: () => changeCamera('Passenger'),
         Digit3: platform,
+        Digit4: () => windowSeat(-1),
+        Digit5: () => windowSeat(1),
         KeyC: cycle,
       }
       if (commands[e.code] && !help) {
@@ -416,6 +429,8 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
   const hover = locked && aim()
   const hint = {
     seat: walker.sitting ? 'Stand up' : 'Sit',
+    left: 'Left window seat',
+    right: 'Right window seat',
     cab: 'Take control',
     door: walker.outside ? 'Board train' : 'Step out',
     open: driver ? (s.open ? 'Close doors' : 'Open doors') : '',
@@ -477,6 +492,8 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
           if (state.travel < 7) {
             if (state.part === 'door') cross()
             if (state.part === 'seat') stand(state.seat)
+            if (state.part === 'left' || state.part === 'right')
+              windowSeat(state.part === 'left' ? -1 : 1, view.current.windowAt)
             if (state.part === 'cab') takeControl()
             if (state.part === 'open' && driver) s.doors()
             if (state.part === 'lever' && driver) s.notch(0)
@@ -600,6 +617,27 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
                     Mouse look
                   </span>
                   <kbd>L</kbd>
+                </button>
+              )}
+              {!walker.outside && (
+                <>
+                  <button onClick={() => windowSeat(-1)}>
+                    Left window seat<kbd>4</kbd>
+                  </button>
+                  <button onClick={() => windowSeat(1)}>
+                    Right window seat<kbd>5</kbd>
+                  </button>
+                </>
+              )}
+              {walking && !walker.sitting && (
+                <button
+                  onClick={() => {
+                    walker.crouch = !walker.crouch
+                    pickCamera(false)
+                  }}
+                >
+                  {walker.crouch ? 'Stand up' : 'Crouch'}
+                  <kbd>Z</kbd>
                 </button>
               )}
               <button onClick={platform} title="Walk to the front of a stopped train">

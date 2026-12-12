@@ -23,3 +23,11 @@ This gzip-compressed JSON file contains named track centerlines, platform outlin
 `scripts/access.py` adds the nearest road names to each entrance where possible. These labels are approximate. The `stations` table associates a reported opening year and level with each matched stop ID. The `levels` and `stairs` tables index the OSM platform way, using the same map coordinates for landing points with a flag for escalators. Only stairways with a corresponding platform level and landing within two metres of the polygon are retained. The simulated geometry groups nearby landings and snaps them to the structural grid. It uses neighboring street access for approximate placement where the platform connection is unknown.
 
 In the simulation, `src/crossSections.js` combines nearby parallel service patterns at each stop. Where both platforms have level tags, only matching levels are included. The cross sections use the stop's own frame to distinguish the left and right platform edges and to keep express bypass tracks clear. They are a local reconstruction and simplify curves and junctions.
+
+## Skyline, rivers and bridges
+
+`scripts/landmarks.py` reads the same OSM extract. The additional yard, spur and siding ways are used for the perpendicular track samples in `railway.gz`. They are excluded from passenger service patterns.
+
+- `towers` in `corridors.gz` contains oriented, simplified blocks for 10,546 tall buildings or building parts. Records use projected metres for centre, length, width and heights, with rotation in hundredths of a radian and a facade index. Individual parts are extended to the ground to close gaps between levels at a distance. The `frontage` tiles use the same units for 11,111 additional low-rise structures near selected waterfronts.
+- `water` contains simplified water polygons from the OpenFreeMap water layer of the basemap. The tile key uses units of 512 map units. Each polygon stores a perimeter followed by any interior rings in projected metres. `piers` gives bridge support centroids from OSM in the same projection as the stops.
+- `src/crossings.js` locates the supports along each train's route. The arches, towers, tracks beside the running line, roadways, cables and vertical clearances in the scene are approximations. The Brooklyn Bridge is a visible landmark. No subway line runs on it.

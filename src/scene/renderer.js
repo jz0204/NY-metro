@@ -1,4 +1,5 @@
 import { illumination } from '../sky'
+import { backdrop, landscapes } from './horizon'
 import { carFrame, positionCars, poses, articulatedShader } from './articulation.js'
 import { flatten, packedVertex, motionVertex, motionFragment, Visibility } from './software'
 import { sash, crown, tube, seatPan, vaultProfile } from './profiles'
@@ -170,11 +171,11 @@ export class Batch {
     list.colors.push(tint)
     list.props.push(metal, glow, this.group, this.slide)
   }
-  roof(a, b, c, y, col) {
+  roof(a, b, c, y, col, image = '') {
     // A basis with two non-orthogonal edge vectors maps the reference
     // triangle to each ear of the triangulated footprint.
-    this.add('triangle', a.x, y, a.y, 1, 1, 1, col)
-    const matrix = this.items.get('triangle:').matrices.at(-1)
+    this.add('triangle', a.x, y, a.y, 1, 1, 1, col, 0, 0, image)
+    const matrix = this.items.get('triangle:' + image).matrices.at(-1)
     if ((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y) > 0) [b, c] = [c, b]
     matrix.set(b.x - a.x, 0, c.x - a.x, a.x, 0, 1, 0, y, b.y - a.y, 0, c.y - a.y, a.y, 0, 0, 0, 1)
   }
@@ -237,7 +238,7 @@ export class View {
     this.lens = new Lens(renderer, this.low)
     this.dirty = true
     if (this.low) this.visibility = new Visibility()
-    this.camera = new T.PerspectiveCamera(73, 1, 0.044, 540)
+    this.camera = new T.PerspectiveCamera(73, 1, 0.044, 11500)
     this.focus = 1
     this.scene = new T.Scene()
     this.scene.background = new T.Color(0x0a0c11)
@@ -339,7 +340,8 @@ export class View {
     if (!this.materials.has(image)) {
       const halo = image === 'halo',
         glass = image === 'glass'
-      if (image && !halo && !this.images.has(image)) {
+      const landscape = landscapes.includes(image)
+      if (image && !halo && !landscape && !this.images.has(image)) {
         const texture = this.loader.load(asset('/img/' + (glass ? 'mat3' : image) + '.webp'), () => {
           this.dirty = true
         })
@@ -350,6 +352,10 @@ export class View {
       }
       const defines = halo ? { HALO: 1 } : glass ? { GLASS: 1 } : image ? { PAINT: 1 } : {}
       if (this.low) defines.LOW_POWER = 1
+      if (landscape) {
+        delete defines.PAINT
+        defines[image.toUpperCase()] = 1
+      }
       const bump = {
         skin0: '.026',
         skin1: '.009',
@@ -373,7 +379,7 @@ export class View {
       const mat = new T.ShaderMaterial({
         uniforms: { ...this.uniforms, image: { value: this.images.get(image) ?? null } },
         vertexShader: this.low ? packedVertex : vertex,
-        fragmentShader: shading,
+        fragmentShader: landscape ? backdrop : shading,
         defines,
         transparent: halo || glass,
         depthWrite: !halo && !glass,
@@ -385,6 +391,7 @@ export class View {
     return this.materials.get(image)
   }
   motionMaterial(image) {
+    if (landscapes.includes(image)) return this.mat(image)
     if (!this.runningMaterials.has(image)) {
       const source = this.mat(image)
       const mat = new T.ShaderMaterial({
@@ -462,6 +469,19 @@ export class View {
     if (w.outside) return
     const bck = (1.56 - z) / dz
     if (bck > 0 && bck < 3.6 && Math.abs(x + dx * bck) < 0.51 && y + dy * bck < 3.15) return 'cab'
+    const sideWall = (Math.sign(dx) * (s.spec.width * 0.5 - 0.065) - x) / dx
+    const h = y + dy * sideWall
+    const windowAt = z + dz * sideWall
+    if (
+      sideWall > 0 &&
+      sideWall < 3.2 &&
+      h > 2.089 &&
+      h < 2.733 &&
+      w.windowSeats.some((seat) => Math.abs(windowAt - seat.z - w.car * s.spec.length) < 0.611)
+    ) {
+      this.windowAt = windowAt
+      return dx < 0 ? 'left' : 'right'
+    }
     const seat = (1.65 - y) / dy
     if (seat > 0 && seat < 3.1) {
       const [place, range] = w.placeNear(x + dx * seat, z + dz * seat)

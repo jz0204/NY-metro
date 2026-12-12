@@ -65,3 +65,30 @@ export function nearestPlace(places, x, z) {
   }
   return [chosen, Math.sqrt(best)]
 }
+
+// Locate actual seating positions under the central portion of each side
+// window. Avoid the mullion between the two panes and the last end wall.
+export function windowPlaces(spec) {
+  const doors = doorPositions(spec)
+  const seats = placesInCar(spec)
+  const result = []
+  for (let i = 0; i < doors.length - 1; i++) {
+    const start = doors[i] + 0.67
+    const span = (doors[i + 1] - 0.67 - start) / 2
+    for (const side of [-1, 1])
+      for (const pane of [0, 1]) {
+        const z = start + (pane + 0.5) * span
+        // A paired seat already faces down the car. Turn towards the glass
+        // from the outer position, keeping the nearest seat as the anchor.
+        const [seat] = nearestPlace(seats, side * (spec.width * 0.5 - 0.396), z)
+        if (!seat) continue
+        result.push({ ...seat, z: clampHead(seat.z, z, span), yaw: side * Math.PI * 0.5 })
+      }
+  }
+  return result
+}
+
+function clampHead(anchor, center, span) {
+  const limit = Math.max(0.04, span * 0.5 - 0.513)
+  return Math.max(center - limit, Math.min(center + limit, anchor))
+}

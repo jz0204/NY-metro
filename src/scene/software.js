@@ -57,7 +57,7 @@ export const packedVertex = `
     }
     vec3 d=cameraPosition-world;
     viewDir=vec3(dot(d.xz,across),d.y,dot(d.xz,vec2(-across.y,across.x)));
-    coord=vec3(p.xy,p.z+distanceAlong);
+    coord=surface.z>7.5?world:vec3(p.xy,p.z+distanceAlong);
     properties=surface.z>7.5?vec3(surface.xy,2.):surface.xyz;
     tint=shade;
     texUV=uv;

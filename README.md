@@ -4,7 +4,11 @@ Follow New York subway trains on a live map, walk the platforms, ride in the pas
 
 ## Play
 
+[Watch the 30-second first look](downloads/MetroSim-NYC-First-Look.mp4) · [Download the browser game](downloads/MetroSim-NYC.html) · [Film production files](film/)
+
 On the map, select a moving train, search for a station, or choose a service in **Lines**. The train list includes runs whose markers are hidden at the current zoom. If a line has no active trains, select it for a practice run.
+
+For a quick tour, choose **Lines → Scenic rides**. Select a practice run to begin with a window view, a train ready to board or a cab in motion. Each run follows an ordinary route. You can take control, walk and transfer as usual.
 
 - **Track detail** zooms in on the selected train. Follow individual cars along the route, see mapped platforms, or select an entrance to inspect its station. Toggle the tracks and entrances layer in **Map layers**.
 - **Entrances & exits** on the station panel shows street access points. Select one to mark it on the map. For a station with multiple entrances, the exit signs in the mezzanines use the street names near each simulated path to the surface. Walk through the fare gates and press **E** to return to the corresponding exit on the map.
@@ -23,6 +27,8 @@ On the map, select a moving train, search for a station, or choose a service in 
 | L | Toggle free mouse look in supported desktop browsers |
 | E | Board, step out, hold at the next stop or exit at the fare gates |
 | V | Sit or stand in the passenger car |
+| 4 / 5 | Take a left or right window seat. You can also click the window |
+| Z | Crouch or stand while exploring on foot |
 | T | Open or close transfers while on the platform or in the mezzanine |
 | R / G | Replay the approach / let the train leave while you stay on foot |
 | C / F | Switch between cab and passenger / walk |
@@ -34,6 +40,8 @@ On the map, select a moving train, search for a station, or choose a service in 
 | / | Search from the main map |
 
 On touchscreens, steer with the left joystick and drag the scene to look around. The cab controls include an on-screen slider. You can also drag the physical master controller, tap the door buttons in the cab, or interact with seats and open doorways in the car.
+
+For a skyline ride, board a Manhattan-bound Q between DeKalb Av and Canal St. Select **Sunset** in the outdoor light menu and take the left window seat. Look for the Brooklyn Bridge across the water and Lower Manhattan beyond it. The J, M and Z cross the Williamsburg Bridge. The 1 crosses the Manhattan Valley Viaduct and Broadway Bridge. The A crosses Jamaica Bay on its way to the Rockaways.
 
 ## Run from source
 

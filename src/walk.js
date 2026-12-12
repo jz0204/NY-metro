@@ -4,7 +4,7 @@ import { platformAt } from './railway.js'
 
 const PI = Math.PI
 const step = (from, to, max) => from + clamp(to - from, -max, max)
-import { doorPositions, placesInCar, nearestPlace, hasPairs } from './seating.js'
+import { doorPositions, placesInCar, nearestPlace, hasPairs, windowPlaces } from './seating.js'
 export { doorPositions }
 
 // Shared by the mesh builder and collision controller. Station-local z is
@@ -45,6 +45,9 @@ export class Walker {
     this.train = train
     this.doors = doorPositions(train.spec)
     this.places = placesInCar(train.spec)
+    this.windowSeats = windowPlaces(train.spec)
+    this.crouch = false
+    this.bend = 0
     this.mixed = hasPairs(train.spec)
     this.keys = new Set()
     this.stick = [0, 0]
@@ -90,7 +93,7 @@ export class Walker {
   get eyeHeight() {
     const height =
       this.area === 'car' ? 1.178 : 1.102 + (this.area === 'stairs' ? floorAt(this.hall, this.localZ) : 0)
-    return height + (this.sitting ? 1.16 : 1.615) + this.bob
+    return height + (this.sitting ? 1.16 : 1.615 - this.bend * 0.505) + this.bob
   }
   get atExit() {
     return this.area === 'stairs' && this.localZ >= this.hall.back - 3
@@ -111,6 +114,8 @@ export class Walker {
   }
   placeInside(car = 0) {
     this.stop()
+    this.crouch = false
+    this.bend = 0
     const spec = this.train.spec
     this.area = 'car'
     this.x = 0.31
@@ -165,6 +170,21 @@ export class Walker {
     this.z = this.car * this.train.spec.length + place.z
     this.face(place.yaw, -0.047)
     this.sitting = true
+  }
+  windowSeat(side, at = this.z) {
+    if (this.outside) return false
+    const origin = this.car * this.train.spec.length
+    const options = this.windowSeats.filter((seat) => Math.sign(seat.x) === side)
+    const [seat] = nearestPlace(options, this.x, at - origin)
+    if (!seat) return false
+    this.stop()
+    this.x = seat.x
+    this.z = origin + seat.z
+    this.face(seat.yaw, this.train.p.line === 'A' ? -0.134 : 0.026)
+    this.sitting = true
+    this.crouch = false
+    this.bend = 0
+    return true
   }
   // Try each axis independently to slide along seats, pillars and walls.
   // Use substeps so time acceleration and low frame rates cannot skip a wall.
@@ -235,9 +255,10 @@ export class Walker {
     this.yaw += 1.95 * (held('ArrowRight') - held('ArrowLeft')) * dt
     let forward = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') - this.stick[1]
     let right = held('KeyD') - held('KeyA') + this.stick[0]
-    const running = held('ShiftLeft', 'ShiftRight') || Math.hypot(...this.stick) > 0.86
+    this.bend = step(this.bend, +this.crouch, dt * 3.42)
+    const running = !this.crouch && (held('ShiftLeft', 'ShiftRight') || Math.hypot(...this.stick) > 0.86)
     if (this.sitting && (forward || right)) this.seat()
-    const speed = (running ? 4.75 : 2.15) / Math.max(1, Math.hypot(forward, right))
+    const speed = (running ? 4.75 : this.crouch ? 1.18 : 2.15) / Math.max(1, Math.hypot(forward, right))
     const dx = (Math.sin(this.yaw) * forward + Math.cos(this.yaw) * right) * speed
     const dz = (-Math.cos(this.yaw) * forward + Math.sin(this.yaw) * right) * speed
     const n = Math.ceil(dt * 100)

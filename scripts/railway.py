@@ -1,5 +1,6 @@
 """Match the MTA's stop-to-stop service patterns to OSM's directional tracks."""
 from osm import directory, private_cache
+from landmarks import sidings
 from pathlib import Path
 from collections import defaultdict, Counter
 import numpy as np, shapely as shp, gzip, json, math
@@ -42,6 +43,9 @@ def orient(r):
     ds=shp.line_locate_point(line,shp.points(pts))
     r.update(line=line,xy=pts,ds=ds,positions=valid,spans=spans,at=d,points=P)
 for r in routes:orient(r)
+# Service tracks are needed for cross sections but must not become
+# passenger route candidates, change stop distances or enter the timetable.
+for key,entry in sidings():ways.setdefault(key,entry)
 railkeys=[k for k,(_,t,_) in ways.items() if t.get('operator','') in ('New York City Transit Authority','Staten Island Rapid Transit Operating Authority')]
 rails=[LineString(np.array(ways[k][0])*1.81) for k in railkeys]
 levels=np.array([int((ways[k][1].get('layer') or '0').split(';')[0]) for k in railkeys])

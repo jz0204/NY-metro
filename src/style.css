@@ -1152,3 +1152,108 @@ h4 {
     max-height: min(23dvh, 152px);
   }
 }
+.scenic,
+.excursions > button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  width: 100%;
+  text-align: left;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px;
+  border-radius: 11px;
+  background: #222b37;
+  border: 1px solid #ffffff25;
+}
+.scenic {
+  margin: 5px 0 7px;
+}
+.scenic::before,
+.excursions > button::before {
+  content: '';
+  inset: -1px;
+  position: absolute;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #131b28 1%, #151e2bc9 36%, #171c2633 87%),
+    var(--shot) 70% 53% / cover;
+  transition: transform 0.29s ease;
+}
+.scenic:hover::before,
+.excursions > button:hover::before {
+  transform: scale(1.053);
+}
+.scenic:hover,
+.excursions > button:hover {
+  border-color: #ffffff6b;
+}
+.scenic strong,
+.excursions strong {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.2;
+  display: block;
+}
+.scenic small,
+.excursions small {
+  display: block;
+  margin-top: 5px;
+  color: #e3e8f0;
+  font-size: 12px;
+  font-weight: 480;
+}
+.scenic > svg {
+  filter: drop-shadow(0 1px 4px #06121c);
+}
+.excursions {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px 0 10px;
+}
+.excursions > button {
+  min-height: 142px;
+  padding: 10px;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 20px;
+}
+.excursions > button::before {
+  background:
+    linear-gradient(0deg, #0a101bf7 1%, #0a101baf 33%, #050b1514 68%),
+    var(--shot) center center/cover;
+}
+.excursions > button > span:first-child {
+  box-shadow: 0 2px 7px #071622a6;
+}
+.excursions strong {
+  font-size: 14px;
+}
+.results .chooseRide {
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 6px 0 12px;
+  color: #bac4d0;
+}
+@media (max-width: 480px) {
+  .excursions {
+    gap: 7px;
+  }
+  .excursions > button {
+    min-height: 125px;
+  }
+  .excursions strong {
+    font-size: 13px;
+  }
+  .excursions small {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scenic::before,
+  .excursions > button::before {
+    transition: none;
+  }
+}

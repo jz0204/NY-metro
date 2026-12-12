@@ -364,5 +364,13 @@ This gzip-compressed JSON file contains named track centerlines, platform outlin
 
 In the simulation, `src/crossSections.js` combines nearby parallel service patterns at each stop. Where both platforms have level tags, only matching levels are included. The cross sections use the stop's own frame to distinguish the left and right platform edges and to keep express bypass tracks clear. They are a local reconstruction and simplify curves and junctions.
 
+## Skyline, rivers and bridges
+
+`scripts/landmarks.py` reads the same OSM extract. The additional yard, spur and siding ways are used for the perpendicular track samples in `railway.gz`. They are excluded from passenger service patterns.
+
+- `towers` in `corridors.gz` contains oriented, simplified blocks for 10,546 tall buildings or building parts. Records use projected metres for centre, length, width and heights, with rotation in hundredths of a radian and a facade index. Individual parts are extended to the ground to close gaps between levels at a distance. The `frontage` tiles use the same units for 11,111 additional low-rise structures near selected waterfronts.
+- `water` contains simplified water polygons from the OpenFreeMap water layer of the basemap. The tile key uses units of 512 map units. Each polygon stores a perimeter followed by any interior rings in projected metres. `piers` gives bridge support centroids from OSM in the same projection as the stops.
+- `src/crossings.js` locates the supports along each train's route. The arches, towers, tracks beside the running line, roadways, cables and vertical clearances in the scene are approximations. The Brooklyn Bridge is a visible landmark. No subway line runs on it.
+
 
 The station announcements use synthetic speech rendered with Kokoro-82M (Apache-2.0) and blended voices. No MTA audio recordings are included. Model information at https://huggingface.co/hexgrad/Kokoro-82M

@@ -1,4 +1,6 @@
 import SkySelect from './SkySelect'
+import { journeys, startJourney } from './journeys'
+import { skies } from './sky'
 import { connectInfrastructure } from './infrastructure'
 import { adjacentTrains, arrivalsAt } from './tracking'
 import { asset } from './assets'
@@ -316,7 +318,20 @@ function Access({ data, id, selected, station }) {
   )
 }
 
-function Browse({ data, page, time, q, trainList, filter, select, station, focusLine, enter, close }) {
+function Browse({
+  data,
+  page,
+  time,
+  q,
+  trainList,
+  filter,
+  select,
+  station,
+  focusLine,
+  enter,
+  close,
+  switchPage,
+}) {
   const { type, id } = page
   const normalize = (s) => s.toLowerCase().replace(/[-– ]+/g, ' ')
   const term = normalize(q.trim())
@@ -349,6 +364,19 @@ function Browse({ data, page, time, q, trainList, filter, select, station, focus
     ))
   const trainBtns = (items) =>
     items.map((t) => <TrafficRow key={t.id} train={t} time={time} onClick={() => select(t)} />)
+  const scenic = data.corridors?.towers && (
+    <button
+      className="scenic"
+      onClick={() => switchPage('rides')}
+      style={{ '--shot': 'url(' + asset('/img/scene-east.webp') + ')' }}
+    >
+      <span>
+        <strong>Scenic rides</strong>
+        <small>Six places to start</small>
+      </span>
+      <ChevronRight size={18} />
+    </button>
+  )
   return (
     <section className={'panel browse' + (type === 'station' ? ' stationBrowse' : '')}>
       <div className="paneltitle">
@@ -359,6 +387,13 @@ function Browse({ data, page, time, q, trainList, filter, select, station, focus
           </>
         ) : type === 'lines' ? (
           'Subway lines'
+        ) : type === 'rides' ? (
+          <>
+            <button title="Back to lines" onClick={() => switchPage('lines')}>
+              <ChevronLeft size={20} />
+            </button>
+            Scenic rides
+          </>
         ) : type === 'trains' ? (
           <>
             Trains <span className="count">{trains.length}</span>
@@ -393,7 +428,42 @@ function Browse({ data, page, time, q, trainList, filter, select, station, focus
             {!arrivals.length && <p>No arrivals in current traffic. Select a line above to explore it.</p>}
           </>
         )}
-        {type === 'lines' && lineBtns(order)}
+        {type === 'lines' && (
+          <>
+            {scenic}
+            {lineBtns(order)}
+          </>
+        )}
+        {type === 'rides' && (
+          <>
+            <p className="chooseRide">
+              Choose a starting point for a practice run. Switch between walking, riding and driving on the
+              way.
+            </p>
+            <div className="excursions">
+              {journeys.map((item) => (
+                <button
+                  key={item.id}
+                  style={{ '--shot': 'url(' + asset('/img/scene-' + item.id + '.webp') + ')' }}
+                  onClick={() => {
+                    const train = startJourney(data, item, now())
+                    if (train) enter(item.mode, item.stop, train, null, item)
+                    else focusLine(item.line)
+                  }}
+                >
+                  <Badge line={item.line} size={24} />
+                  <span>
+                    <strong>{item.name}</strong>
+                    <small>
+                      {{ walk: 'Walk', ride: 'Ride', drive: 'Drive' }[item.mode]} ·{' '}
+                      {item.sky === 'local' ? 'Underground' : skies[item.sky]}
+                    </small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {type === 'trains' && (
           <>
             {filter && (
@@ -409,6 +479,7 @@ function Browse({ data, page, time, q, trainList, filter, select, station, focus
           <>
             {!term && (
               <>
+                {scenic}
                 <h4>Explore lines</h4>
                 <div className="pills">
                   {filters.map((l) => (
@@ -647,7 +718,7 @@ function App({ data }) {
     m.follow = false
     if (!id) m.fit(t.p)
   }
-  function enter(mode, stationId, fromStation, position) {
+  function enter(mode, stationId, fromStation, position, journey) {
     const at = now()
     let chosen = fromStation ?? train
     if (!chosen) {
@@ -667,7 +738,8 @@ function App({ data }) {
     setSession({
       train: chosen,
       quality,
-      sky,
+      sky: journey?.sky ?? sky,
+      windowSeat: journey?.side,
       mode: mode === 'drive' ? 'drive' : 'ride',
       traffic,
       at,
@@ -724,7 +796,15 @@ function App({ data }) {
           ].map(([name, Icon, label]) => (
             <button
               key={name}
-              className={(name === 'map' ? !['lines', 'trains'].includes(tab) : name === tab) ? 'active' : ''}
+              className={
+                (
+                  name === 'map'
+                    ? !['lines', 'rides', 'trains'].includes(tab)
+                    : name === (tab === 'rides' ? 'lines' : tab)
+                )
+                  ? 'active'
+                  : ''
+              }
               onClick={() => switchPage(name)}
             >
               <Icon size={18} />
@@ -790,6 +870,7 @@ function App({ data }) {
                   focusLine,
                   enter,
                   close,
+                  switchPage,
                 }}
               />
             )

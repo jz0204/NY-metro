@@ -1,5 +1,6 @@
 import { stationStyle, wallFinish, barrel } from './architecture'
 import { buildBlocks, groundLevel } from './city'
+import { bridgeDeck, bridgeGround, expressDeck, structures } from './bridges'
 import { Batch } from './renderer'
 import { corridorAt, platformAt, trackSection } from '../railway'
 import { concourse, hallSection } from '../walk'
@@ -17,16 +18,35 @@ export function site(view, s) {
   const z = platform.marker - s
   let j = i
   if (i > 0 && s < (p.dist[i - 1] + p.dist[i] - spec.total) / 2) j--
-  const structure = view.data.stops[p.stops[station ? i : j]][3]
+  const stopStructure = view.data.stops[p.stops[station ? i : j]][3]
   const section = corridorAt(p, s + view.offset)
   const facility = trackSection(p, s + view.offset)
+  const structure =
+    !station && (facility?.kind === 'elevated' || facility?.kind === 'bridge') ? 'Elevated' : stopStructure
   const tube = !station && facility?.kind === 'tube'
   const sky = station ? structure !== 'Subway' : (section?.[1] ?? structure !== 'Subway')
   const { side, width, edge, island } = platform
   const offsets = section?.[2]?.filter(
     (x) => Math.abs(x) < 15 && (!station || x * side < 0 || x * side >= edge + width + 1.08),
   )
-  const tracks = station && platform.section ? platform.section.tracks : (offsets ?? [-3.95])
+  let tracks = station && platform.section ? platform.section.tracks : (offsets ?? [-3.95])
+  if (facility?.name === 'Manhattan Bridge' && !station) {
+    const bridge = structures(view).bridges.find((br) => br.name === facility.name)
+    if (bridge)
+      tracks = [-8.735, -4.53, 4.53, 8.735].map((x) => x + bridge.centre).filter((x) => Math.abs(x) > 1)
+  }
+  // A survey sample on the opposite side of a layer change can omit the last
+  // few metres of the approach. Continue across that gap to the platform.
+  if (!station && sky && !tracks.length) {
+    for (const k of [i - 1, i]) {
+      if (k < 0) continue
+      const at = platformAt(p, k, spec)
+      if (at.section?.tracks.length && s > at.marker - at.rear - 23 && s < at.marker + at.pad + 23) {
+        tracks = at.section.tracks
+        break
+      }
+    }
+  }
   if (station && island && !tracks.some((x) => x * side > 0)) tracks.push(side * (width + 2 * edge))
   if (!tracks.length && !section && !platform.section) tracks.push(-3.95)
   const lo = Math.min(0, ...tracks),
@@ -585,7 +605,8 @@ function city(b, i, location) {
     for (const dir of [-1, 1]) {
       b.box(dir * 34, level - 0.38, 0, 50, 0.53, 4.76, 0x504f4a, 0.03, 0, 'mat2')
     }
-  b.box(0, Math.min(level, -0.72) - 0.52, 0, 268, 1, 5.37, 0x474a52, 0.09, 0, 'mat2')
+  if (level > 0 || !b.view.data.corridors?.water)
+    b.box(0, Math.min(level, -0.72) - 0.52, 0, 268, 1, 5.37, 0x474a52, 0.09, 0, 'mat2')
 }
 export function buildWorld(view, origin) {
   const b = new Batch(view)
@@ -598,7 +619,10 @@ export function buildWorld(view, origin) {
       near = view.low ? s > origin - 40 && s < origin + 103 : s > origin - 220 && s < origin + 315
     track(b, 0, near)
     for (const x of location.tracks) track(b, x, near && !view.low && Math.abs(x) < 7)
-    if (location.sky) city(b, i, location)
+    if (location.sky) {
+      if (!bridgeDeck(b, location, s + view.offset, near)) city(b, i, location)
+      expressDeck(b, s + view.offset, location)
+    }
     if (location.station) {
       platform(b, i, location, near)
       const hall = concourse(location.platform, location.down, location.z)
@@ -619,11 +643,12 @@ export function buildWorld(view, origin) {
     (site(view, origin).sky || site(view, origin + 130).sky || site(view, origin - 115).sky)
   ) {
     const here = site(view, origin)
-    buildBlocks(b, origin, groundLevel(here.structure))
+    buildBlocks(b, origin, bridgeGround(view, origin + view.offset, groundLevel(here.structure)))
   }
   // A low-detail city silhouette keeps the vanishing point populated on long viaducts.
   b.group = 2
   for (const side of [-1, 1]) {
+    if (view.data.corridors?.towers) break
     if (!site(view, origin + side * 100).sky) continue
     b.z = -(origin + side * (view.low ? 196 : 422))
     for (let j = -7; j <= 7; j++) {

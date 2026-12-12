@@ -253,6 +253,16 @@ test('All station cross sections preserve track clearances and keep neighboring 
   }
 })
 
+test('Both local platforms see the two Corona Yard leads between them at 111 St', () => {
+  for (const dir of ['N', 'S']) {
+    const p = data.byLine['7'].find((p) => p.direction === dir && p.stops.includes('705'))
+    const layout = p.rail.crossSections[p.stops.indexOf('705')]
+    assert.equal(layout.tracks.length, 3)
+    assert.ok(layout.tracks[0] < -12 && layout.tracks[2] < -3.5)
+    assert.equal(layout.faces.length, 1)
+  }
+})
+
 test('Station finishes separate vintage mosaic, IND, deep arched and modern station designs', async () => {
   const { stationStyle } = await import('../src/scene/architecture.js')
   assert.ok(stationStyle(data, '723').vault > 3)

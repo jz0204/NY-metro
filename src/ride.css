@@ -105,6 +105,8 @@
   right: 0;
   top: calc(100% + 10px);
   width: 100%;
+  max-height: min(64dvh, 440px);
+  overflow-y: auto;
 }
 .cameraMenu button {
   justify-content: space-between;

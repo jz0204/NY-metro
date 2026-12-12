@@ -212,3 +212,42 @@ test('The picked seat and sitting camera use the same car, row and side', () => 
     w.seat()
   }
 })
+
+test('Choose glass on either side without leaving the selected carriage, then stand up', () => {
+  for (const line of order) {
+    const p = data.byLine[line][0]
+    const sim = new Operation({ train: demoTrain(p, 0, 0), mode: 'ride', at: 0 })
+    const w = sim.walker,
+      car = sim.spec.cars - 1
+    w.placeInside(car)
+    for (const side of [-1, 1]) {
+      assert.ok(w.windowSeat(side))
+      assert.equal(w.car, car)
+      assert.equal(Math.sign(w.x), side)
+      assert.ok(w.sitting && w.yaw === side * Math.PI * 0.5)
+      assert.ok(Math.abs(w.z - w.nearestDoor) > 1.07)
+      assert.ok(w.eyeHeight > 2.22 && w.eyeHeight < 2.53)
+    }
+    move(w, 'KeyW', 0.25)
+    assert.ok(!w.sitting && w.eyeHeight > 2.72)
+  }
+})
+
+test('Crouching smoothly lowers the eyes and reduces walking speed without crossing the platform edge', () => {
+  const sim = trainAt('721')
+  const w = sim.walker
+  w.placeOutside(true)
+  const y = w.eyeHeight
+  w.crouch = true
+  w.update(0.12)
+  assert.ok(w.eyeHeight < y && w.eyeHeight > y - 0.3)
+  w.update(0.5)
+  assert.ok(Math.abs(w.eyeHeight - y + 0.505) < 0.002)
+  w.face((-w.platform.side * Math.PI) / 2)
+  move(w, 'KeyW', 2)
+  assert.ok(w.outside && Math.abs(w.x) > w.platform.edge + 0.2)
+  assert.ok(!w.windowSeat(1))
+  w.crouch = false
+  w.update(0.51)
+  assert.ok(w.eyeHeight > y - 0.03)
+})

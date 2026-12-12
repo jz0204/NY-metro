@@ -31,6 +31,7 @@ export function platformIndex(data) {
           width,
           line: p.line,
           dir: p.direction,
+          lanes: corridorAt(p, p.dist[i])?.[2] ?? [],
           level: data.survey.levels?.[way],
         })
     }
@@ -87,6 +88,18 @@ export function crossSection(stations, survey, p, i, spec) {
     )
       continue
     insert(offset)
+  }
+  // Sometimes one of two local tracks is mapped as a long way on the
+  // adjoining ramp's layer. Use the return direction's measured sidings
+  // where the two facing platform edges enclose the same open track bed.
+  for (const { t, other, facing } of neighbors) {
+    if (t > -6.2 || facing > 0 || other.line !== p.line || other.dir === p.direction) continue
+    for (const lane of other.lanes) {
+      const offset = t - lane * side
+      if (offset < t + 3.04 || offset > -3.04) continue
+      if (neighbors.some((n) => n.t > t + 0.1 && n.t < -0.1)) continue
+      insert(offset)
+    }
   }
   tracks.sort((a, b) => a - b)
   for (const { other, t, facing } of neighbors) {

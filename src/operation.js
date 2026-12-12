@@ -60,6 +60,7 @@ export class Operation {
       }
       if (session.waitForTrain) this.lookForTrain(Math.max(0, train.times[this.i * 2] - at))
     }
+    if (session.windowSeat && this.camera === 'Passenger') this.walker.windowSeat(session.windowSeat, 4.12)
   }
   // Wall-clock traffic and a player's run have different clocks. Keep
   // fresh predictions for ordinary playback, retaining a compatible
