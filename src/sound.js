@@ -229,6 +229,9 @@ export class TrainSound {
     if (this.power !== undefined && this.power !== s.power && s.mode === 'drive' && cab)
       this.play('click', 0.16, 0.44, 0.94 + 0.1 * Math.random(), 0, this.soundscape)
     this.power = s.power
+    if (this.switchClick !== s.switchClick && this.switchClick !== undefined && cab)
+      this.play('click', 0.116, -0.1, 1.33, 0, this.soundscape)
+    this.switchClick = s.switchClick
     const contact = ac ? +(s.applied > 0.13) : Math.round(s.applied * 4)
     if (this.contact !== undefined && this.contact !== contact && (speed > 0.12 || s.applied > 0.22)) {
       this.play('relay', gain * (ac ? 0.081 : 0.164), -0.43, 0.85 + 0.12 * Math.random())
@@ -274,7 +277,7 @@ export class TrainSound {
     update(this.passing, approaching ? 308 : 234, close * (0.045 + fast * 0.28), 1, 1)
     update(this.rush, approaching ? 1142 : 843, close * 0.14 * fast, 1, 1)
     const drift = 1 + Math.sin(now * 0.37) * 0.072 + Math.cos(now * 0.69) * 0.025
-    update(this.fan, outside ? 316 : 162, (outside ? 0.077 : 0.11) * drift, 1, 1)
+    update(this.fan, outside ? 316 : 162, (outside ? 0.077 : s.fan ? 0.11 : 0.014) * drift, 1, 1)
     update(this.ambient, seat.sky ? 488 : 335, seat.sky ? 0.048 : 0.031, 1, 1)
     update(this.mains, 59.96 + Math.sin(now * 0.52) * 0.095, seat.sky ? 0.004 : 0.011, 1, 1)
     update(this.trackbed, 142 + speed * 7, 0.24 * roll * (outside ? 1.21 : 0.83))
@@ -355,7 +358,7 @@ export class TrainSound {
     this.pa?.cancel()
     this.ctx?.close()
     this.pa = this.samples = this.ready = undefined
-    this.power = this.at = this.d = this.contact = undefined
+    this.switchClick = this.power = this.at = this.d = this.contact = undefined
     this.transition = this.ctx = undefined
     this.open = this.door = this.speed = undefined
   }

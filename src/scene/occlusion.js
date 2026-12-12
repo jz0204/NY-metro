@@ -12,6 +12,9 @@ export class Occlusion {
     depth.minFilter = depth.magFilter = T.LinearFilter
     depth.compareFunction = T.LessEqualCompare
     this.target = new T.WebGLRenderTarget(size, size, { depthTexture: depth, generateMipmaps: false })
+    // A run may begin inside a dark tunnel, where the first shadow pass is
+    // skipped. A sampler2DShadow still requires a bound comparison texture.
+    view.renderer.initRenderTarget(this.target)
     this.camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.05, 325)
     this.projection = view.uniforms.lightMatrix.value
     this.config = view.uniforms.lightConfig.value

@@ -3,6 +3,8 @@ import { bayLayout } from '../seating.js'
 import { ceilingTrim, trimBay, architrave } from './fittings'
 import { trainSigns, wayfinding, cockpitLabels } from './signs'
 import { vintage } from '../network'
+import { workCard, classicPanel } from './classic'
+import { switchPoint, switches, panelZ } from '../cab.js'
 
 const chrome = 0x83878a,
   black = 0x14171c,
@@ -129,8 +131,11 @@ function nose(b, w, old, newest) {
     b.add('plane', x, 2.53, -0.085, glass, 1, 1, 0xffffff, 0.015, 0, 'glass')
     if (newest) b.box(x, 1.86, -0.086, w - 0.37, 0.057, 0.042, 0xffce30, 0.26)
     // Wiper blade, circular headlamp, rubber gasket, marker lamp and salvage plate.
-    b.box(x + side * 0.195, 2.41, -0.136, 0.015, 0.8, 0.019, black, 0.29, 0, '', 0, 0, -side * 0.23)
-    b.box(x, 2.11, -0.124, 0.34, 0.013, 0.015, black, 0.28)
+    if (!b.visitor && !b.reverse && side > 0) b.slide = 3
+    b.box(x + side * 0.191, 2.489, -0.144, 0.019, 0.713, 0.017, black, 0.29, 0, '', 0, 0, -side * 0.215)
+    b.box(x + side * 0.093, 2.303, -0.156, 0.016, 0.431, 0.018, 0x303538, 0.49, 0, '', 0, 0, -side * 0.451)
+    b.disc(x + side * 0.187, 2.495, -0.162, 0.036, 0x242628, 0, 0.37)
+    b.slide = 0
     frontHardware(b, w, side, old, newest)
   }
   b.round(0, 2.258, -0.092, 0.807, 2.318, 0.137, metal, 0.4, 0, 'mat3')
@@ -171,43 +176,61 @@ function nose(b, w, old, newest) {
     if (!newest) b.box(0.654, 1.835, -0.137, 0.17, 0.17, 0.012, 0xffffff, 0, 0.21, 'logo')
   }
 }
-function consolePanel(b) {
+function consolePanel(b, old) {
   cockpitLabels(b.view)
   b.group = 3
   b.box(0.774, 1.651, 0.213, 0.85, 1.11, 0.483, 0x525558, 0.14, 0, 'skin3')
-  b.box(0.773, 2.203, 0.261, 0.868, 0.019, 0.441, 0x353a3b, 0.187, 0, 'skin3')
+  b.box(0.773, 2.203, 0.261, 0.868, 0.019, 0.441, old ? 0x585b4a : 0x353a3b, 0.187, 0, 'skin3')
   b.box(0.764, 2.172, 0.498, 0.866, 0.077, 0.035, 0x202224, 0.162, 0, 'skin3')
-  for (let i = 0; i < 13; i++) b.pole(0.407 + i * 0.062, 0.5 + 1.716, 0.447, 0.009, 0.005, 0x818384, 0.7)
+  for (let i = 0; i < 13; i++)
+    if (i !== 6 && i !== 7) b.pole(0.407 + i * 0.062, 0.5 + 1.716, 0.447, 0.009, 0.005, 0x818384, 0.7)
   for (const x of [0.517, 0.995]) {
     for (const y of [2.18, 2.33]) b.disc(x, y, 0.161, 0.011, 0xb7c0c2, 0, 0.6, 0.008)
   }
   for (let j = 0; j < 12; j++) {
     b.box(0.414 + j * 0.064, 2.208, 0.074, 0.047, 0.033, 0.005, 0x191c1c, 0.25)
   }
-  // Separate navigation monitor angled inward toward the operator.
-  const ax = 0.444,
-    ay = 2.416,
-    az = 0.307,
-    ar = 1.107
-  b.box(ax - 0.048, ay - 0.071, az, 0.067, 0.22, 0.16, 0x14181c, 0.23)
-  b.round(ax, ay, az, 0.313, 0.217, 0.054, 0x1f2325, 0.26, 0, '', 0, ar)
-  b.add('plane', ax + 0.0258, ay + 0.005, az + 0.0136, 0.276, 0.177, 1, 0xffffff, 0, 0.915, 'monitor', 0, ar)
-  for (let i = 0; i < 7; i++) {
-    const u = (i - 3) * 0.032
-    b.box(
-      ax + 0.026 + u * Math.cos(ar),
-      ay - 0.095,
-      az + 0.0139 - u * Math.sin(ar),
-      0.023,
-      0.009,
-      0.006,
-      i === 6 ? 0x56d984 : 0x777b77,
-      0.21,
-      0.33,
-      '',
+  if (old) workCard(b)
+  else {
+    // Separate navigation monitor angled inward toward the operator.
+    const ax = 0.444,
+      ay = 2.416,
+      az = 0.307,
+      ar = 1.107
+    b.box(ax - 0.048, ay - 0.071, az, 0.067, 0.22, 0.16, 0x14181c, 0.23)
+    b.round(ax, ay, az, 0.313, 0.217, 0.054, 0x1f2325, 0.26, 0, '', 0, ar)
+    b.add(
+      'plane',
+      ax + 0.0258,
+      ay + 0.005,
+      az + 0.0136,
+      0.276,
+      0.177,
+      1,
+      0xffffff,
+      0,
+      0.915,
+      'monitor',
       0,
       ar,
     )
+    for (let i = 0; i < 7; i++) {
+      const u = (i - 3) * 0.032
+      b.box(
+        ax + 0.026 + u * Math.cos(ar),
+        ay - 0.095,
+        az + 0.0139 - u * Math.sin(ar),
+        0.023,
+        0.009,
+        0.006,
+        i === 6 ? 0x56d984 : 0x777b77,
+        0.21,
+        0.33,
+        '',
+        0,
+        ar,
+      )
+    }
   }
   const p = b.view.sim.spec.width / 2 - 0.151
   b.round(p, 2.495, 0.272, 0.067, 0.317, 0.256, 0x1c2021, 0.18)
@@ -222,8 +245,11 @@ function consolePanel(b) {
   b.add('plane', 0.802, 2.227, 0.328, 0.251, 0.035, 1, 0xffffff, 0, 0.38, 'switches', -pi / 2)
   b.add('plane', 1.059, 2.216, 0.411, 0.11, 0.023, 1, 0xffffff, 0, 0.42, 'lever', -pi / 2)
   b.round(0.766, 2.13, 0.238, 0.889, 0.164, 0.52, 0x21242a, 0.63)
-  b.round(0.755, 2.261, 0.083, 0.516, 0.203, 0.12, 0x14171b, 0.23, 0, '', -0.23)
-  b.box(0.755, 2.264, 0.154, 0.436, 0.139, 0.012, 0xffffff, 0, 1, 'instrument', -0.23)
+  if (old) classicPanel(b)
+  else {
+    b.round(0.755, 2.261, 0.083, 0.516, 0.203, 0.12, 0x14171b, 0.23, 0, '', -0.23)
+    b.box(0.755, 2.264, 0.154, 0.436, 0.139, 0.012, 0xffffff, 0, 1, 'instrument', -0.23)
+  }
   for (const x of [0.456, 1.126]) {
     b.pole(x, 2.553, 0.064, 0.036, 1.05, 0x30383c, 0.53)
     for (let i = 0; i < 7; i++) b.disc(x, 2.22 + i * 0.125, 0.083, 0.015, 0x636669, 0, 0.77, 0.007)
@@ -237,7 +263,16 @@ function consolePanel(b) {
     b.add('plane', x, 2.22, 0.304, 0.043, 0.017, 1, 0xffffff, 0.04, 0.32, i < 2 ? 'close' : 'open', -pi / 2)
     b.box(x, 2.216, 0.275, 0.032, 0.013, 0.007, i === 0 ? 0xdd2120 : 0x252722, 0.04, 0.38)
   }
-  for (let k = 0; k < 8; k++) b.box(0.696 + k * 0.031, 2.22, 0.266, 0.021, 0.042, 0.036, 0x303137, 0.44)
+  for (let k = 0; k < switches.length; k++) {
+    const x = switchPoint(k)
+    b.box(x, 2.223, panelZ, 0.028, 0.015, 0.062, 0x0c0f12, 0.23)
+    b.slide = k + 4
+    b.round(x, 2.231, panelZ, 0.023, 0.019, 0.051, 0x313635, 0.34)
+    b.box(x, 2.241, panelZ - 0.015, 0.013, 0.002, 0.005, 0x8ae39b, 0, -3 - k)
+    for (let d = 0; d < 3; d++)
+      b.box(x, 2.241, panelZ + 0.007 + 0.004 * d, 0.016, 0.002, 0.0018, 0x171a1c, 0.31)
+    b.slide = 0
+  }
   b.pole(0.818, 2.218, 0.393, 0.076, 0.012, 0x919395, 0.77)
   b.pole(0.818, 2.23, 0.393, 0.069, 0.022, 0x14191b, 0.44)
   b.pole(0.818, 2.248, 0.393, 0.054, 0.022, 0xf4b82a, 0.28)
@@ -623,7 +658,7 @@ export function buildTrain(view, other = null, trail = false, active = 1) {
     }
     if (car === 0) {
       nose(b, w, old, newest)
-      if (detail) consolePanel(b)
+      if (detail) consolePanel(b, old)
     } else b.box(0, 2.262, 0.104, width - 0.116, 2.23, 0.134, metal, 0.42, 0, 'mat3')
     b.group = 3
     b.box(0, 3.234, length * 0.5, 0.592, 0.157, length - 0.169, 0xcacdc8, 0.17)

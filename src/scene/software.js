@@ -1,4 +1,5 @@
 import { windows } from '../sky'
+import { cabVertex } from '../cab.js'
 import { carFrame, articulatedShader, project } from './articulation.js'
 import {
   BufferGeometry,
@@ -27,6 +28,8 @@ export const packedVertex = `
   attribute vec3 shade;
   uniform highp sampler2D track;
   uniform float distanceAlong, door, doorSide, power;
+  uniform float halfWidth;
+  ${cabVertex}
   varying vec3 coord, n, viewDir, tint;
   varying vec2 texUV,across;
   flat varying vec3 properties;
@@ -47,13 +50,9 @@ export const packedVertex = `
         p.z=v.z*local-v.x;
         n.xz*=v.z;
       } else if(surface.w>1.5){
+        animatePanel(p,n,surface.w);
+        local=p.z;
         p.z-=distanceAlong;
-        float a=-.65*power;
-        vec2 pivot=vec2(2.224,.249-distanceAlong);
-        mat2 rot=mat2(cos(a),sin(a),-sin(a),cos(a));
-        p.yz=pivot+rot*(p.yz-pivot);
-        n.yz=rot*n.yz;
-        local=p.z+distanceAlong;
       }else{
         if(p.x*doorSide>0.)local+=surface.w*door;
         p.z=local-distanceAlong;
@@ -287,7 +286,7 @@ export const motionVertex = packedVertex
     `
   varying vec3 ambient,air;
   varying float transmittance;
-  uniform float halfWidth,platformSide,platform,daylight;
+  uniform float platformSide,platform,daylight;
   uniform vec3 sunAxis,skyMix;
   uniform float sunlight;
   float mband(float v,float r){return max(0.,1.-abs(v)/r);}
@@ -308,14 +307,15 @@ export const motionVertex = packedVertex
       if(y<1.48)amount*=.47;
       if(properties.x>.75)amount*=.39;
       if(properties.y<-.5)amount*=1.01-.28*mband(y-1.66,.174)*mband(abs(x)-halfWidth+.206,.26);
-      if(z<1.55)amount*=.42+.32*station;
+      if(z<1.55)amount*=.42+.32*station+.81*switchState[2];
+      else amount*=.14+.86*switchState[4];
       ambient=vec3(.931,.979,1.)*amount;
     }else{
       vec3 tube=vec3(.086,.154,.212)*(.211+.79*pool);
       vec3 stop=(.21+.29*hemi+.34*max(0.,n.y)+.24*acrossLight)*vec3(.854,.942,1.);
       if(train)stop+=.075;
-      float beam=mband(x,3.2)*mband(y-1.5,1.641)*mband(z+5.,7.37);
-      ambient=mix(tube,stop,station)+vec3(1.,.74,.41)*beam*.54;
+      float beam=mband(x,3.9+.044*abs(z))*mband(y-1.5,3.184)*mband(z+6.,22.7)*smoothstep(-1.,1.,-z);
+      ambient=mix(tube,stop,station)+vec3(1.,.74,.41)*beam*(.28+.94*switchState[1]);
       if(outdoor>.5){
         float facing=max(0.,dot(n,sunAxis));
         ambient=mix(vec3(.026,.036,.067),vec3(.251,.382,.487),skyMix.x)*(.81+.44*hemi);
@@ -333,6 +333,7 @@ export const motionVertex = packedVertex
 export const motionFragment = `
   ${windows}
   uniform vec3 skyMix;
+  uniform float switchState[8];
   varying vec3 coord;
   varying vec3 ambient,air,n,viewDir,tint;
   varying vec2 texUV;
@@ -372,6 +373,11 @@ export const motionFragment = `
       col+=skyMix.z*roomLights(coord,base,texUV);
     #endif
     if(emit>.001)col=mix(col,c*(emit>=1.?3.1:1.07),min(emit,1.));
+    if(properties.z==3.){
+      if(emit< -2.5)col=c*(.05+1.71*switchState[clamp(int(-emit)-3,0,7)]);
+      if(coord.z<1.4&&emit>.4&&coord.y<3.)col*=.19+.81*switchState[0];
+      if(coord.z>1.4&&emit>1.1)col*=.04+.96*switchState[4];
+    }
     col=mix(air,col,transmittance);
     col=max(vec3(.0011),col*.813+vec3(-.003,.001,.006));
     col=col*(2.51*col+.03)/(col*(2.43*col+.59)+.14);

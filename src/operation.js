@@ -5,6 +5,7 @@ import { Walker } from './walk.js'
 import { clamp, stateAt } from './network.js'
 import { encounters } from './encounters.js'
 import { vehicleSpec } from './consist.js'
+import { fitControls, advanceWiper } from './cab.js'
 export { vehicleSpec }
 
 export class Operation {
@@ -30,8 +31,7 @@ export class Operation {
     this.applied = 0
     this.accel = 0
     this.rate = 1
-    this.assist = true
-    this.announcements = true
+    fitControls(this)
     this.paused = false
     this.door = s.stopped ? 1 : 0
     this.open = s.stopped
@@ -198,6 +198,7 @@ export class Operation {
     if (this.paused || this.finished) return
     this.walker.update(elapsed)
     let dt = elapsed * this.rate
+    advanceWiper(this, dt)
     this.clock += dt
     if (checkWait(this, dt)) {
       this.encounter()

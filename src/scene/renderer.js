@@ -1,4 +1,5 @@
 import { islandBoarding } from '../encounters.js'
+import { switchHit, updatePanel, wiperAngle, cabVertex } from '../cab.js'
 import { illumination } from '../sky'
 import { backdrop, landscapes } from './horizon'
 import { carFrame, positionCars, poses, articulatedShader } from './articulation.js'
@@ -45,6 +46,8 @@ const vertex = `
   varying vec3 lightSpace;
   uniform highp sampler2D track;
   uniform float distanceAlong, door, doorSide, power;
+  uniform float halfWidth;
+  ${cabVertex}
   varying vec3 coord, n, viewDir, tint;
   varying vec2 texUV,across;
   flat varying vec3 properties;
@@ -68,6 +71,9 @@ const vertex = `
       return;
     }
     int slot=int(max(0.,surface.z-4.));
+    mat3 basisScale=mat3(instanceMatrix);
+    vec3 scales=vec3(dot(basisScale[0],basisScale[0]),dot(basisScale[1],basisScale[1]),dot(basisScale[2],basisScale[2]));
+    n=normalize(basisScale*(normal/max(vec3(.00000001),scales)));
     float direction=1.;
     float local=p.z;
     if(slot>0){
@@ -76,14 +82,11 @@ const vertex = `
       if(p.x*v.w>0.)local+=surface.w*abs(v.w);
       p.x=v.y+v.z*p.x;
       p.z=v.z*local-v.x;
-    }else if(surface.w>1.5){
-      p.z-=distanceAlong;
-      float a=-.65*power;
-      vec2 pivot=vec2(2.224,.249-distanceAlong);
-      p.yz=pivot+mat2(cos(a),sin(a),-sin(a),cos(a))*(p.yz-pivot);
-      local=p.z+distanceAlong;
     } else if(surface.z>2.5){
-      if(p.x*doorSide>0.)local+=surface.w*door;
+      if(surface.w>1.5){
+        animatePanel(p,n,surface.w);
+        local=p.z;
+      }else if(p.x*doorSide>0.)local+=surface.w*door;
       p.z=local-distanceAlong;
     }
 
@@ -98,9 +101,6 @@ const vertex = `
     across=right;
     vec3 world=vec3(f.x+p.x*right.x,p.y,f.y+p.x*right.y);
     mat3 basis=mat3(vec3(right.x,0.,right.y),vec3(0.,1.,0.),vec3(-right.y,0.,right.x));
-    mat3 basisScale=mat3(instanceMatrix);
-    vec3 scales=vec3(dot(basisScale[0],basisScale[0]),dot(basisScale[1],basisScale[1]),dot(basisScale[2],basisScale[2]));
-    n=normalize(basisScale*(normal/max(vec3(.00000001),scales)));
     n.xz*=direction;
     viewDir=(cameraPosition-world)*basis;
     coord=vec3(p.xy,p.z+distanceAlong);
@@ -155,6 +155,7 @@ const geometries = {
   lining: tube(false),
   flange: tube(true),
   plane: new T.PlaneGeometry(),
+  gauge: new T.CircleGeometry(0.5, 48),
   box: new T.BoxGeometry(),
   round: new RoundedBoxGeometry(1, 1, 1, 1, 0.1),
   rod: new T.CylinderGeometry(0.5, 0.5, 1, 12),
@@ -283,6 +284,8 @@ export class View {
       oppositeLamps: { value: new T.Vector2(0, 0) },
       fastMotion: { value: 0 },
       power: { value: 0 },
+      switchState: { value: new Float32Array(8) },
+      wiperSweep: { value: 0 },
       doorSide: { value: 1 },
       trainPresent: { value: 1 },
       halfWidth: { value: operation.spec.width / 2 },
@@ -480,6 +483,11 @@ export class View {
     const dy = Math.sin(pitch) + v * Math.cos(pitch)
     const dz = -front * Math.cos(yaw) + u * Math.sin(yaw)
     if (s.camera === 'Cab') {
+      const deck = (2.233 - y) / dy
+      if (deck > 0 && s.mode === 'drive') {
+        const part = switchHit(x + deck * dx, z + deck * dz)
+        if (part) return part
+      }
       const button = (2.247 - y) / dy
       if (button > 0 && Math.hypot(x + button * dx - 0.818, z + button * dz - 0.393) < 0.059) return 'horn'
       const t = (0.249 - z) / dz
@@ -537,12 +545,15 @@ export class View {
       { camera, uniforms: u } = this
     const { d, speed, spec } = s
     const walker = s.walker
+    const panel = updatePanel(s, u.switchState.value)
+    u.wiperSweep.value = wiperAngle(s.wiperPhase)
     const seat = s.camera === 'Passenger',
       front = s.camera === 'Cab'
     const moving =
       !s.paused &&
       !!(
         s.speed > 0 ||
+        s.wiperPhase > 0 ||
         (s.door > 0 && s.door < 1) ||
         Math.hypot(walker.vx, walker.vz) > 0.1 ||
         (performance.now() - (this.dragged ?? -1000) < 190 && !s.paused)
@@ -564,6 +575,8 @@ export class View {
     }
     const signature = [
       lightTime,
+      panel,
+      s.wiperPhase,
       d,
       speed,
       moving,

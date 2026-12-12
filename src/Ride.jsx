@@ -35,6 +35,7 @@ import { trackReference } from './railway'
 import { color, mph, title } from './network'
 import { audio } from './sound'
 import { islandBoarding } from './encounters.js'
+import { switchHint, flipSwitch } from './cab.js'
 import { Operation } from './operation'
 import { View } from './scene/renderer'
 import './ride.css'
@@ -46,6 +47,8 @@ const keys = [
   ['Space', 'Full brake'],
   ['D', 'Open or close doors'],
   ['B', 'Sound the horn'],
+  ['K / I', 'Headlights / cab light'],
+  ['J', 'Windshield wiper'],
   ['C', 'Change camera'],
   ['P', 'Pause or resume'],
   ['F / X', 'Walk / train front'],
@@ -380,6 +383,9 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
         },
         KeyD: () => s.doors(),
         KeyB: () => audio.horn(s),
+        KeyK: () => flipSwitch(s, 'highBeam'),
+        KeyI: () => flipSwitch(s, 'cabLight'),
+        KeyJ: () => flipSwitch(s, 'wipers'),
         KeyP: () => {
           s.paused = !s.paused
           s.walker.stop()
@@ -451,17 +457,19 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
     return view.current?.hit(box.left + box.width * 0.5, box.top + box.height * 0.5)
   }
   const hover = locked && aim()
-  const hint = {
-    seat: walker.sitting ? 'Stand up' : 'Sit',
-    left: 'Left window seat',
-    right: 'Right window seat',
-    cab: 'Take control',
-    adjacent: passage ? 'Board ' + passage.train.p.line : '',
-    door: walker.outside ? 'Board train' : 'Step out',
-    open: driver ? (s.open ? 'Close doors' : 'Open doors') : '',
-    horn: driver ? 'Sound horn' : '',
-    lever: driver ? 'Drag lever' : '',
-  }[hover]
+  const hint =
+    {
+      seat: walker.sitting ? 'Stand up' : 'Sit',
+      left: 'Left window seat',
+      right: 'Right window seat',
+      cab: 'Take control',
+      adjacent: passage ? 'Board ' + passage.train.p.line : '',
+      door: walker.outside ? 'Board train' : 'Step out',
+      open: driver ? (s.open ? 'Close doors' : 'Open doors') : '',
+      horn: driver ? 'Sound horn' : '',
+      lever: driver ? 'Drag lever' : '',
+    }[hover] ||
+    (driver && switchHint(s, hover))
   const modal = !!(s.paused || s.finished || help || error)
   return (
     <div
@@ -497,8 +505,11 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
             return
           }
           if (!state || state.id !== e.pointerId) {
-            if (!state && !modal)
-              e.target.style.cursor = view.current?.hit(e.clientX, e.clientY) ? 'pointer' : 'grab'
+            if (!state && !modal) {
+              const part = view.current?.hit(e.clientX, e.clientY)
+              e.target.style.cursor = part ? 'pointer' : 'grab'
+              e.target.title = switchHint(s, part) || ''
+            }
             return
           }
           const dx = e.clientX - state.x,
@@ -527,6 +538,8 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
             if (state.part === 'cab') takeControl()
             if (state.part === 'open' && driver) s.doors()
             if (state.part === 'horn' && driver) audio.horn(s)
+            if (state.part && driver && flipSwitch(s, state.part))
+              e.target.title = switchHint(s, state.part) || ''
             if (state.part === 'lever' && driver) s.notch(0)
           }
           pointer.current = null

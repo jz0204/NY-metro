@@ -1,6 +1,8 @@
 import { stationStyle } from './architecture'
 import { color, bullet, ink, mph, vintage } from '../network'
 import { stationDisplay } from '../connections'
+import { switches, brakeReadout, doorReadout } from '../cab.js'
+import { classicInstruments, cardTexture } from './classic'
 
 function fill(ctx, x, y, w, h, col) {
   ctx.fillStyle = col
@@ -85,7 +87,14 @@ export function routeSigns(view, p, spec, numbers, prefix = '') {
   })
   paint('destination', 1024, 128, (c) => {
     fill(c, 0, 0, 1024, 128, '#090b0c')
-    text(c, bullet(p.line) + '  ' + p.dest.toUpperCase(), 512, 66, 92, '#ffbe58', 'center', 980, 'monospace')
+    if (/^R(62|68)/.test(spec.model)) {
+      badge(c, p.line, 84, 64, 58)
+      text(c, p.dest, 574, 68, 95, '#f3efd9', 'center', 843)
+      for (const x of [8, 158, 1013]) fill(c, x, 0, 3, 128, '#666361')
+      return
+    }
+    const lamp = spec.model === 'R46' ? '#c9db8c' : spec.model.startsWith('R211') ? '#fafff1' : '#ffbe58'
+    text(c, bullet(p.line) + '  ' + p.dest.toUpperCase(), 512, 66, 92, lamp, 'center', 980, 'monospace')
     for (let i = 0; i < 128; i += 5) fill(c, 0, i, 1024, 1.1, '#151412')
     for (let i = 0; i < 1024; i += 5) fill(c, i, 0, 1.1, 128, '#151412')
   })
@@ -274,6 +283,7 @@ export function trainSigns(view) {
   })
 }
 export function instruments(view) {
+  if (vintage(view.sim.p.line)) return classicInstruments(view)
   let ctx
   view.paint('instrument', 640, 224, (c) => {
     ctx = c
@@ -281,7 +291,9 @@ export function instruments(view) {
   let last = ''
   return (s) => {
     const speed = Math.round(s.speed * mph)
-    const code = [speed, s.power, s.open, s.i].join()
+    const door = doorReadout(s)
+    const { cylinder } = brakeReadout(s)
+    const code = [speed, cylinder, door].join()
     if (last === code) return
     last = code
     const c = ctx
@@ -293,7 +305,7 @@ export function instruments(view) {
       c.lineWidth = 5
       c.strokeStyle = '#454947'
       c.stroke()
-      const value = k ? Math.max(0.1, -s.applied) : speed / 80
+      const value = k ? cylinder / 80 : speed / 80
       for (let i = 0; i <= 40; i++) {
         c.save()
         c.translate(x, 112)
@@ -307,10 +319,10 @@ export function instruments(view) {
       c.rotate((value - 0.5) * 4.45)
       fill(c, -2, -78, 4, 94, '#ff5e2c')
       c.restore()
-      text(c, k ? 'BRAKE' : 'MPH', x, 150, 14, '#d5d2c0', 'center')
+      text(c, k ? 'BRAKE PSI' : 'MPH', x, 150, 14, '#d5d2c0', 'center')
     }
     text(c, String(speed).padStart(2, '0'), 320, 95, 87, '#a9f9bc', 'center', 128, 'monospace')
-    text(c, s.open ? 'DOORS OPEN' : 'INTERLOCK', 320, 166, 23, s.open ? '#ffb83d' : '#adf6a3', 'center')
+    text(c, door, 320, 166, 23, door !== 'INTERLOCK' ? '#ffb83d' : '#adf6a3', 'center')
     view.images.get('instrument').needsUpdate = true
   }
 }
@@ -533,7 +545,7 @@ export function cockpitLabels(view) {
   print('lever', 'CONTROLLER', 577)
   view.paint('switches', 1280, 190, (c, w, h) => {
     fill(c, 0, 0, w, h, '#202525')
-    ;['PANEL', 'LIGHTS', 'HVAC', 'WIPER', 'RADIO', 'PA', 'FAN', 'HEAT'].forEach((n, j) => {
+    switches.forEach(([, n], j) => {
       const x = 160 * j + 80
       text(c, n, x, 89, 38, '#f4f1d9', 'center', 144)
       fill(c, x - 59, 135, 118, 4, '#bdbeb2')
@@ -575,6 +587,7 @@ export function cockpitLabels(view) {
 }
 
 export function panelMonitor(view) {
+  if (vintage(view.sim.p.line)) return cardTexture(view)
   let c, last
   view.paint('monitor', 1000, 642, (ctx) => {
     c = ctx

@@ -8,6 +8,7 @@ import * as T from 'three'
 export const shading = `
   ${windows}
   uniform vec3 skyMix;
+  uniform float switchState[8];
   varying vec3 coord, n, viewDir, tint;
   flat varying vec3 properties;
   varying vec2 texUV;
@@ -153,7 +154,7 @@ export const shading = `
     float seam=abs(mod(lampZ+2.,4.)-2.);
     float stripe=1.-.19*band(seam-1.98,.43);
     float hemi=.49+.51*N.y;
-    float beam=headlight(coord)*trainPresent;
+    float beam=headlight(coord)*trainPresent*(.19+.81*switchState[1]);
     for(int i=0;i<2;i++){
       vec4 v=visitors[i];
       if(v.z!=0.)beam+=headlight(vec3((x-v.y)*v.z,y,(z-distanceAlong+v.x)*v.z));
@@ -200,6 +201,7 @@ export const shading = `
     #elif defined(HALO)
       float radial=min(1.,length(texUV-.5)*2.);
       float amount=exp2(-14.*radial*radial)*(1.-radial);
+      if(g==4.)amount*=.25+.75*switchState[1];
       gl_FragColor=vec4(tint*amount*exp2(-.034*D)*(car?1.37:.36),.69);
       return;
     #endif
@@ -232,7 +234,10 @@ export const shading = `
       lighting*=1.-.29*band(along-carLength+.36,.59)-.22*band(along-1.53,.46);
       if(along>1.56&&y<1.202)lighting*=1.-.47*band(x,.22)*band(toDoor,.22);
 
-      if(z<1.545)lighting*=.39+.33*station;
+      if(z<1.545){
+        lighting*=.39+.33*station;
+        lighting+=vec3(1.,.799,.481)*lineLight(N,coord,.79,3.13)*switchState[2];
+      }else lighting*=mix(.07+.124*station+.33*outdoor,1.,switchState[4]);
       float bars=stripReflection(coord,R,strip,3.16,.074)+stripReflection(coord,R,-strip,3.16,.074);
       spec=.51*bars+.17*band(R.y-.14,.051)+.15*band(R.y-.38,.24)+.19*fres;
       if(y<1.205)spec+=band(abs(x)-.4,.41)*(.119+.034*bars);
@@ -359,7 +364,9 @@ export const shading = `
       rgb+=smoothstep(.66,.931,paint.r)*vec3(.74,.411,.136)*(.32+.51*skyMix.z);
       rgb+=skyMix.z*roomLights(coord,paint,texUV);
     #endif
-    if(glow< -1.5&&car){
+    if(glow< -2.5 && inside){
+      rgb=base*(.042+2.24*switchState[clamp(int(-glow)-3,0,7)]);
+    }else if(glow< -1.5&&car){
       float progress=door,side=x*doorSide;
       if(g>4.5){
         vec4 v=visitors[int(g)-5];
@@ -372,6 +379,9 @@ export const shading = `
     if(glow>0.){
       float selfLight=glow>=1.? (car?(y<1.9?13.:glow>1.1?3.5:1.93):5.72) : 1.03;
       rgb=mix(rgb,base*selfLight,min(glow,1.));
+      if(inside && z<1.4 && glow>.4 && y<3.)rgb*=.178+.822*switchState[0];
+      if(inside && z>1.4 && glow>1.1)rgb*=.034+.966*switchState[4];
+      if(g==4. && z<.1 && glow>1. && y<1.92)rgb*=.19+.81*switchState[1];
     }
     float d=outdoor>.5?.00284:.0208-.0068*station;
     float air=exp(-max(0.,D-.6)*d*(inside?.62:1.));

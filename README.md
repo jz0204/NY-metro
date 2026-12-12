@@ -37,11 +37,17 @@ For a quick tour, choose **Lines → Scenic rides**. Select a practice run to be
 | W or ↑ / S or ↓ | In the cab, increase or decrease power and brake by one notch |
 | Space / D | In the cab, apply full service brake / operate the doors |
 | B | Sound the horn from the driver's seat |
+| K / I | Switch the headlights between bright and dim / toggle the cab light |
+| J | Start or park the windshield wiper |
 | M / H | Toggle onboard map / hide the controls |
 | P / Esc | Pause or resume / close an overlay or leave the run |
 | / | Search from the main map |
 
 On touchscreens, steer with the left joystick and drag the scene to look around. The cab controls include an on-screen slider. You can also drag the physical master controller, tap the door buttons or yellow horn button in the cab, or interact with seats and open doorways in the car.
+
+Look down from the driver's seat to toggle any of the eight switches above the horn. They control panel brightness, headlights, the cab light, the wiper, passenger lighting, announcements, ventilation and brake assist. The last three use the same audio and train systems as the rest of the simulation.
+
+On R46, R62 and R68 family trains, a clip holds a paper run card with local arrival and departure times beside the analog speedometer. The two needles on the air gauge show approximate brake pipe and cylinder pressure. Newer cabs have an electronic stop display. Both layouts use a simplified combined controller and indicate the door interlock once the panels finish closing.
 
 Headphones bring out the differences between riding in a moving car, hearing a train approach on a platform and walking up the stairs. Motor pitch, rail contacts, curve squeal and braking follow the vehicle. The bell, door motion and latch are separate cues. Use the sound button to mute the game or the controls menu to turn off announcements.
 
@@ -61,6 +67,8 @@ npm run dev
 ```
 
 The default development port is 5173. Run `npm test` for the network, walking, train operation and forecast tests. Run `npm run build` followed by `npm start` for a production preview on port 4173. Both servers include a read-only proxy for eight public MTA GTFS Realtime feeds. No API key is needed.
+
+For an optional WebGL check, leave the development server running and run `python3 scripts/check_renderer.py` with Playwright and Chromium installed. It checks the first frame of an in-tunnel start, a platform stop and all eight clickable cab switches in both renderers.
 
 ### Package the browser game
 
