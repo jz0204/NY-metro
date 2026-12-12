@@ -1,3 +1,4 @@
+import { islandBoarding } from '../encounters.js'
 import { illumination } from '../sky'
 import { backdrop, landscapes } from './horizon'
 import { carFrame, positionCars, poses, articulatedShader } from './articulation.js'
@@ -5,7 +6,6 @@ import { flatten, packedVertex, motionVertex, motionFragment, Visibility } from 
 import { sash, crown, tube, seatPan, vaultProfile } from './profiles'
 import { shading, skyLight, Lens } from './lighting'
 import { CarReflections } from './reflection'
-import { corridorAt } from '../railway'
 import { assignCars } from '../infrastructure'
 import { asset } from '../assets'
 import * as T from 'three'
@@ -14,7 +14,7 @@ import { point, clamp } from '../network'
 import { buildTrain } from './train'
 import { buildWorld, site } from './world'
 import { foliage } from './streets'
-import { instruments, panelMonitor, refreshBoards } from './signs'
+import { instruments, panelMonitor, refreshBoards, routeSigns } from './signs'
 
 // All scenery is specified in track coordinates: x to the right of the train,
 // y above the rail head, -z in the direction of travel. Bend the railway
@@ -39,7 +39,7 @@ const vertex = `
   attribute vec4 surface;
   uniform float mirrorSide;
   uniform highp sampler2D track;
-  uniform float distanceAlong, door, doorSide, power, opposing, otherLane;
+  uniform float distanceAlong, door, doorSide, power;
   varying vec3 coord, n, viewDir, tint;
   varying vec2 texUV,across;
   flat varying vec3 properties;
@@ -61,19 +61,29 @@ const vertex = `
       gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(p-cameraPosition),1.);
       return;
     }
-    bool passing=surface.z>4.5;
-    if(passing){p.x=otherLane-p.x;p.z=-opposing-p.z;}
-    else p.z -= step(2.5,surface.z)*distanceAlong;
-    if(surface.w>1.5){
+    int slot=int(max(0.,surface.z-4.));
+    float direction=1.;
+    float local=p.z;
+    if(slot>0){
+      vec4 v=visitors[slot-1];
+      direction=v.z;
+      if(p.x*v.w>0.)local+=surface.w*abs(v.w);
+      p.x=v.y+v.z*p.x;
+      p.z=v.z*local-v.x;
+    }else if(surface.w>1.5){
+      p.z-=distanceAlong;
       float a=-.65*power;
       vec2 pivot=vec2(2.224,.249-distanceAlong);
       p.yz=pivot+mat2(cos(a),sin(a),-sin(a),cos(a))*(p.yz-pivot);
-    } else if(p.x*doorSide>0.)p.z+=surface.w*door;
+      local=p.z+distanceAlong;
+    } else if(surface.z>2.5){
+      if(p.x*doorSide>0.)local+=surface.w*door;
+      p.z=local-distanceAlong;
+    }
 
     vec4 f;
     if(surface.z>2.5){
-      float local=passing?-p.z-opposing:p.z+distanceAlong;
-      f=carPose(instanceMatrix[3].z,local,passing);
+      f=carPose(instanceMatrix[3].z,local,slot);
     }else{
       float s=(1024.-p.z)*.25;
       f=mix(frame(int(s)),frame(int(s)+1),fract(s));
@@ -85,7 +95,7 @@ const vertex = `
     mat3 basisScale=mat3(instanceMatrix);
     vec3 scales=vec3(dot(basisScale[0],basisScale[0]),dot(basisScale[1],basisScale[1]),dot(basisScale[2],basisScale[2]));
     n=normalize(basisScale*(normal/max(vec3(.00000001),scales)));
-    if(passing)n.xz*=-1.;
+    n.xz*=direction;
     viewDir=(cameraPosition-world)*basis;
     coord=vec3(p.xy,p.z+distanceAlong);
     if(mirrorSide!=0.){
@@ -253,12 +263,12 @@ export class View {
       leftGlass: { value: null },
       rightGlass: { value: null },
       filmSize: { value: new T.Vector2() },
-      otherLane: { value: -3.95 },
+      visitors: { value: [new T.Vector4(0, 0, 0, 0), new T.Vector4(0, 0, 0, 0)] },
+      bodies: { value: [new T.Vector2(1, 0), new T.Vector2(1, 0)] },
       oppositeLamps: { value: new T.Vector2(0, 0) },
       fastMotion: { value: 0 },
       power: { value: 0 },
       doorSide: { value: 1 },
-      opposingActive: { value: 0 },
       trainPresent: { value: 1 },
       halfWidth: { value: operation.spec.width / 2 },
       carLength: { value: operation.spec.length },
@@ -284,7 +294,6 @@ export class View {
       daylight: { value: 0 },
       platform: { value: 0 },
       time: { value: 0 },
-      opposing: { value: 0 },
     }
     this.images = new Map()
     this.materials = new Map()
@@ -295,6 +304,7 @@ export class View {
     this.dashboard = instruments(this)
     this.monitor = panelMonitor(this)
     this.monitor(operation)
+    this.visitors = [null, null]
     this.train = buildTrain(this)
     this.trail = buildTrain(this, false, true)
     this.detailedCar = 1
@@ -324,9 +334,16 @@ export class View {
     this.resize.observe(canvas)
     this.elapsed = 0
   }
-  paint(name, w, h, draw) {
+  paint(name, w, h, draw, refresh = false) {
     this.activeGraphics?.add(name)
-    if (this.images.has(name)) return name
+    if (this.images.has(name)) {
+      if (refresh) {
+        const texture = this.images.get(name)
+        draw(texture.image.getContext('2d'), w, h)
+        texture.needsUpdate = true
+      }
+      return name
+    }
     const canvas = document.createElement('canvas')
     canvas.width = w
     canvas.height = h
@@ -468,7 +485,12 @@ export class View {
       y + dy * a < 3.1
     )
       return 'door'
-    if (w.outside) return
+    if (w.outside) {
+      const t = (side * (w.platform.edge + w.platform.width + 0.115) - x) / dx
+      if (t > 0 && t < 3.25 && y + dy * t > 1.1 && y + dy * t < 3.1 && islandBoarding(s, z + dz * t, 0.64))
+        return 'adjacent'
+      return
+    }
     const bck = (1.56 - z) / dz
     if (bck > 0 && bck < 3.6 && Math.abs(x + dx * bck) < 0.51 && y + dy * bck < 3.15) return 'cab'
     const sideWall = (Math.sign(dx) * (s.spec.width * 0.5 - 0.065) - x) / dx
@@ -509,16 +531,13 @@ export class View {
         Math.hypot(walker.vx, walker.vz) > 0.1 ||
         (performance.now() - (this.dragged ?? -1000) < 190 && !s.paused)
       )
-    const passing =
-      s.opposing != null && !s.paused && (!seat || walker.outside || Math.abs(Math.sin(walker.yaw)) > 0.37)
-    const visibleTrain =
-      (passing || ((!this.low || s.paused) && s.opposing != null)) && s.section?.kind !== 'tube'
-    const otherAt =
-      visibleTrain && this.low && !moving
-        ? Math.round(s.opposing * 1.65) / 1.65
-        : visibleTrain
-          ? s.opposing
-          : null
+    const showVisitors =
+      !this.low || s.paused || !seat || walker.outside || Math.abs(Math.sin(walker.yaw)) > 0.37
+    const nearby = showVisitors ? s.contacts : []
+    const passing = !s.paused && nearby.some((t) => t.speed > 0 || (t.door > 0 && t.door < 1))
+    const otherAt = nearby
+      .map((t) => [t.slot, t.train.id, this.low && !moving ? Math.round(t.at * 1.65) : t.at, t.door, t.lane])
+      .join()
     const lightTime = s.sky === 'local' ? Math.floor(s.clock / 15) : s.sky
     if (lightTime !== this.lastLightTime) {
       const { axis, sun, day, twilight, lights } = illumination(s.sky, s.clock)
@@ -633,24 +652,44 @@ export class View {
       const side = location.platform.side
       u.oppositeLamps.value.set((neighbor.lo + 0.74) * side, (neighbor.hi - 0.74) * side)
     } else u.oppositeLamps.value.set(0, 0)
-    u.opposingActive.value = visibleTrain ? 1 : 0
     u.trainPresent.value = s.away ? 0 : 1
     u.doorSide.value = platform.side
-    const lanes = corridorAt(s.p, s.opposing ?? d)?.[2]
-    const matched =
-      location.station && s.opposingService ? location.platform.section?.matched[s.opposingService] : null
-    u.otherLane.value = matched ?? lanes?.findLast((x) => x < 0) ?? lanes?.[0] ?? -3.95
     u.platform.value = location.station ? 1 : 0
     this.sky.visible = location.sky
     this.sky.position.copy(camera.position)
-    if (visibleTrain) {
-      if (!this.other) this.other = buildTrain(this, true)
-      // Reports give the midpoint. The reverse cab is half a train
-      // length behind it, and our own front cab is half a length ahead.
-      u.opposing.value = s.opposing - 0.5 * spec.total - this.offset
-      positionCars(frames, s.p, spec, s.opposing, true)
+    for (let j = 0; j < this.visitors.length; j++) {
+      const contact = nearby.find((t) => t.slot === j + 1)
+      const location = u.visitors.value[j]
+      let unit = this.visitors[j]
+      if (!contact) {
+        location.set(0, 0, 0, 0)
+        unit?.visible(false)
+        continue
+      }
+      const { slot, spec, train, reverse, at, lane, door, side } = contact
+      const service = [train.id, train.p.dest, train.p.line].join('/')
+      if (unit?.service !== service) {
+        const numbers = assignCars(this.data.survey?.inventory, train, spec)
+        routeSigns(this, train.p, spec, numbers, 'visitor' + slot)
+        if (unit?.model !== spec.model || unit?.cars !== spec.cars) {
+          unit?.dispose()
+          this.visitors[j] = unit = buildTrain(this, contact)
+          unit.model = spec.model
+          unit.cars = spec.cars
+        }
+        unit.service = service
+      }
+      const sign = reverse ? -1 : 1
+      location.set(
+        at + sign * spec.total * 0.5 - this.offset,
+        lane,
+        sign,
+        side * door * door * (3 - 2 * door),
+      )
+      u.bodies.value[j].set(spec.length, spec.cars - 1)
+      positionCars(frames, s.p, spec, at, reverse, slot)
+      unit.visible(true)
     }
-    this.other?.visible(visibleTrain)
     this.trail.visible(!s.away && !front && (!seat || walker.outside || walker.car > 0))
     // Interior camera positions never need to draw the first car when
     // travelling in another compartment.
@@ -662,7 +701,7 @@ export class View {
     const fast = this.low && moving
     if (this.visibility) {
       this.visibility.prepare(this)
-      for (const batch of [this.environment, this.train, this.trail, this.other])
+      for (const batch of [this.environment, this.train, this.trail, ...this.visitors])
         this.visibility.select(batch, fast)
     }
     u.fastMotion.value = fast ? 1 : 0
@@ -677,7 +716,7 @@ export class View {
     this.resize.disconnect()
     this.train.dispose()
     this.trail.dispose()
-    this.other?.dispose()
+    for (const unit of this.visitors) unit?.dispose()
     this.sky.geometry.dispose()
     this.sky.material.dispose()
     this.environment?.dispose()

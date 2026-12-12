@@ -10,8 +10,9 @@ export const shading = `
   flat varying vec3 properties;
   varying vec2 texUV;
   varying vec2 across;
-  uniform float distanceAlong,daylight,platform,time,doorSide,otherLane,opposing;
-  uniform float halfWidth,platformSide,platformWidth,opposingActive,sunlight,carLength,doorPitch;
+  uniform float distanceAlong,daylight,platform,time,doorSide;
+  uniform vec4 visitors[2];
+  uniform float halfWidth,platformSide,platformWidth,sunlight,carLength,doorPitch;
   uniform vec3 upholstery;
   uniform vec3 sunAxis;
   uniform vec2 oppositeLamps;
@@ -125,7 +126,10 @@ export const shading = `
     float stripe=1.-.19*band(seam-1.98,.43);
     float hemi=.49+.51*N.y;
     float beam=headlight(coord)*trainPresent;
-    if(opposingActive>.5)beam+=headlight(vec3(x-otherLane,y,distanceAlong-opposing-z));
+    for(int i=0;i<2;i++){
+      vec4 v=visitors[i];
+      if(v.z!=0.)beam+=headlight(vec3((x-v.y)*v.z,y,(z-distanceAlong+v.x)*v.z));
+    }
     float lightX=(halfWidth+.846)*platformSide;
     float lightFar=lightX+(platformWidth-1.54)*platformSide;
     vec3 R=reflect(-V,N);

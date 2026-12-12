@@ -34,6 +34,7 @@ import Transfer from './Transfer'
 import { trackReference } from './railway'
 import { color, mph, title } from './network'
 import { audio } from './sound'
+import { islandBoarding } from './encounters.js'
 import { Operation } from './operation'
 import { View } from './scene/renderer'
 import './ride.css'
@@ -248,9 +249,20 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
     } else if (!s.letGo()) s.message('This train ends here')
     repaint()
   }
+  const boardAcross = useRef()
+  boardAcross.current = (passage) => {
+    walker.stop()
+    s.boarding = null
+    enter('island', passage.station, passage.train, passage)
+  }
   const cross = () => {
     if (walker.atExit) {
       leave(s.p.stops[s.stationIndex], walker.hall.exit)
+      return
+    }
+    const passage = islandBoarding(s)
+    if (passage) {
+      boardAcross.current(passage)
       return
     }
     if (s.visit) {
@@ -297,6 +309,10 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
       const dt = Math.max(0, Math.min(0.35, (ms - prev) / 1000))
       prev = ms
       s.advance(dt)
+      if (s.boarding) {
+        boardAcross.current(s.boarding)
+        return
+      }
       audio.update(s, view.current.headX)
       view.current.update(dt)
       if (ms - last > 80) {
@@ -418,11 +434,16 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
       ? (m / 1609.34).toFixed(2) + ' mi'
       : Math.round(m * 3.28084) + ' ft'
   const station = s.p.stops[s.stationIndex]
-  const platformAction = s.visit
-    ? { waiting: 'Skip wait', arriving: 'Arriving', departing: 'Leaving', empty: 'Next train' }[s.visit.kind]
-    : 'Board train'
+  const passage = islandBoarding(s)
+  const platformAction = passage
+    ? 'Board ' + passage.train.p.line
+    : s.visit
+      ? { waiting: 'Skip wait', arriving: 'Arriving', departing: 'Leaving', empty: 'Next train' }[
+          s.visit.kind
+        ]
+      : 'Board train'
   const platformStatus = !!s.visit && s.visit.kind !== 'arriving'
-  const busy = s.visit && !s.away && !walker.atExit
+  const busy = !passage && s.visit && !s.away && !walker.atExit
   const pct = s.i ? (s.d - s.p.dist[s.i - 1]) / (s.p.dist[s.i] - s.p.dist[s.i - 1]) : 1
   const aim = () => {
     const box = canvas.current?.getBoundingClientRect()
@@ -435,6 +456,7 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
     left: 'Left window seat',
     right: 'Right window seat',
     cab: 'Take control',
+    adjacent: passage ? 'Board ' + passage.train.p.line : '',
     door: walker.outside ? 'Board train' : 'Step out',
     open: driver ? (s.open ? 'Close doors' : 'Open doors') : '',
     horn: driver ? 'Sound horn' : '',
@@ -494,6 +516,10 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
           const state = pointer.current
           if (!state || state.id !== e.pointerId) return
           if (state.travel < 7) {
+            if (state.part === 'adjacent') {
+              const passage = islandBoarding(s)
+              if (passage) boardAcross.current(passage)
+            }
             if (state.part === 'door') cross()
             if (state.part === 'seat') stand(state.seat)
             if (state.part === 'left' || state.part === 'right')
@@ -667,7 +693,9 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
             <div className="segment">
               <span style={{ width: (platformStatus ? 100 : Math.max(0, Math.min(100, pct * 100))) + '%' }} />
             </div>
-            <small className="readout">{status(s)}</small>
+            <small className="readout">
+              {passage ? passage.train.p.line + ' to ' + passage.train.p.dest : status(s)}
+            </small>
           </div>
         </section>
         {walking ? (

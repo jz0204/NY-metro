@@ -1,8 +1,6 @@
-import { clamp, family, stateAt } from './network.js'
+import { clamp, stateAt } from './network.js'
 
-export function adjacentTrains(trains, p) {
-  return trains.filter((t) => family(t.p.line) === family(p.line) && t.p.direction !== p.direction)
-}
+export { adjacentTrains } from './encounters.js'
 
 // Match stops by ID because the first index can change after a diversion.
 // The train in the game follows its own alignment and never jumps on a poll.

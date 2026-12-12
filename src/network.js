@@ -133,6 +133,18 @@ export function localTime(t) {
     second: parts.hour * 3600 + parts.minute * 60 + Number(parts.second),
   }
 }
+// Base timetables often have one timing point for both arrival and
+// departure. Allow a short door cycle within the next running interval.
+// Keep all arrival anchors and any explicit dwell in the published data.
+export function timedStops(offsets, epoch) {
+  const times = offsets.map((x) => x + epoch)
+  for (let j = 0; j + 2 < times.length; j += 2) {
+    if (times[j + 1] === times[j]) {
+      times[j + 1] += clamp(Math.floor((times[j + 2] - times[j]) * 0.18), 0, 12)
+    }
+  }
+  return times
+}
 export function schedules(data, t, lines = order) {
   const time = localTime(t),
     midnight = Math.floor(t) - time.second
@@ -147,7 +159,7 @@ export function schedules(data, t, lines = order) {
         p = data.patterns[i]
       if (epoch + offsets.at(-1) < t || !lines.includes(p.line)) continue
       const id = String(Math.round(start / 0.6)).padStart(6, '0') + '_' + p.shape
-      list.push({ id, p, times: offsets.map((x) => x + epoch), live: false })
+      list.push({ id, p, times: timedStops(offsets, epoch), live: false })
     }
   }
   return list
@@ -292,7 +304,7 @@ export function demoTrain(p, idx = 0, t = now()) {
   return {
     id: 'SIM_' + p.shape,
     p,
-    times: p.typical.map((s) => s + t - p.typical[idx * 2]),
+    times: timedStops(p.typical, t - p.typical[idx * 2]),
     live: false,
     demo: true,
   }

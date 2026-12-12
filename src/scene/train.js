@@ -383,7 +383,76 @@ function sidePanels(b, w, side, start, end, old, newest, detail) {
       if (detail) b.box(x, 2.427 + dir * 0.326, mid, 0.138, 0.017, width, chrome, 0.78)
     }
   }
-  if (!detail) return
+  if (!detail) {
+    if (start > 0.5 && len > 1.1) {
+      // Silhouette and upholstery visible from across the platform. These
+      // use the same bay layout as the fully explorable compartment.
+      b.group = 3
+      const bay = bayLayout(b.equipment, start, end)
+      const center = bay.start + bay.length * 0.5
+      const next = side * (w - 0.36)
+      const color = newest ? 0x163f76 : 0x3e79ad
+      b.box(next, 1.395, center, 0.446, 0.34, bay.length - 0.046, 0x84898a, 0.43, 0, 'skin3')
+      b.box(side * (w - 0.187), 1.831, center, 0.071, 0.45, bay.length - 0.071, old ? 0xa45725 : color, 0.16)
+      const n = old ? bay.count : 1
+      for (let j = 0; j < n; j++) {
+        const depth = (bay.length - 0.07) / n
+        const shade = old ? [0xce632b, 0xe58d37, 0xe9b857, 0xe9b857, 0xe58a34, 0xce632b][j % 6] : color
+        b.add(
+          'bench',
+          next,
+          1.64,
+          bay.start + 0.035 + depth * (j + 0.5),
+          1,
+          1,
+          depth - 0.009,
+          shade,
+          0.29,
+          0.13,
+          '',
+          0,
+          side < 0 ? pi : 0,
+        )
+      }
+      for (const pair of bay.pairs) {
+        b.box(side * (w - 0.637), 1.431, pair.z, 0.874, 0.334, 0.432, 0x8f918c, 0.43)
+        b.add(
+          'bench',
+          side * (w - 0.618),
+          1.64,
+          pair.z,
+          1,
+          1,
+          0.864,
+          0xe59941,
+          0.28,
+          0.13,
+          '',
+          0,
+          pi * 0.5 * pair.facing,
+        )
+        b.pole(side * (w - 1.065), 2.26, pair.z - 0.21 * pair.facing, 0.037, 1.76)
+      }
+      for (const pole of [bay.start + 0.021, bay.start + bay.length - 0.021]) {
+        b.pole(side * (w - 0.577), 2.17, pole, 0.036, 2.016)
+        b.pole(next, 1.973, pole, 0.034, 0.452, chrome, 1.1, 0, pi / 2)
+      }
+      b.box(side * (w - 0.109), 2.971, z, 0.047, 0.36, len - 0.171, 0xd3d9d8, 0.12)
+      b.box(
+        side * (w - 0.14),
+        2.972,
+        z,
+        0.019,
+        0.301,
+        Math.min(len - 0.221, 1.79),
+        0xffffff,
+        0.04,
+        0.26,
+        ['skyline', 'greenway', 'ad'][(Math.floor(z / 4) + Math.floor(b.z)) % 3],
+      )
+    }
+    return
+  }
   b.group = 3
   b.box((w - 0.113) * side, 1.607, z, 0.055, 0.942, len, 0xdfded6, 0.17)
   b.box((w - 0.113) * side, 2.994, z, 0.055, 0.463, len, 0xdeddd6, 0.17)
@@ -461,11 +530,14 @@ function doors(b, w, side, z, detail, old) {
     b.slide = 0
   }
 }
-export function buildTrain(view, other = false, trail = false, active = 1) {
-  trainSigns(view)
-  wayfinding(view, view.sim.p.stops[view.sim.i])
+export function buildTrain(view, other = null, trail = false, active = 1) {
+  if (!other) {
+    trainSigns(view)
+    wayfinding(view, view.sim.p.stops[view.sim.i])
+  }
   const b = new Batch(view)
-  const { spec, p } = view.sim
+  const { spec, p } = other || view.sim
+  b.equipment = spec
   const { length, cars, width, doors: count } = spec
   const old = vintage(p.line),
     newest = spec.model.startsWith('R211')
@@ -549,6 +621,7 @@ export function buildTrain(view, other = false, trail = false, active = 1) {
           1.16,
         )
       }
+      if (!detail) b.pole(side * (w - 0.612), 2.951, length * 0.5, 0.033, length - 1, chrome, 1.1, pi / 2)
       if (detail) {
         b.pole(side * (w - 0.612), 2.951, length * 0.5, 0.033, length - 1, chrome, 1.13, pi / 2)
         b.pole(side * 0.316, 3.249, length * 0.5, 0.04, length - 0.189, 0x5b6060, 0.37, pi / 2)
@@ -566,7 +639,7 @@ export function buildTrain(view, other = false, trail = false, active = 1) {
           b.group = 4
           b.box(side * (w + 0.008), 3.025, z + 1.604, 0.023, 0.235, 1.711, 0xffffff, 0, 0.91, 'destination')
         }
-        if (detail && side === 1) {
+        if (side === 1) {
           b.group = 3
           b.pole(0, 2.194, z, 0.038, 2.122)
           for (const y of [1.191, 3.124]) {
@@ -603,13 +676,13 @@ export function buildTrain(view, other = false, trail = false, active = 1) {
       if (car > 0) b.z += 1.186
     }
   }
-  if (other)
-    for (const { props } of b.items.values()) {
-      for (let i = 2; i < props.length; i += 4) {
-        props[i] = 5
-        props[i + 1] = 0
-      }
+  if (other) {
+    for (const item of b.items.values()) {
+      if (/^(disc|destination|number[0-9]+)$/.test(item.image))
+        item.image = 'visitor' + other.slot + item.image
+      for (let i = 2; i < item.props.length; i += 4) item.props[i] = 4 + other.slot
     }
+  }
   b.draw()
   return b
 }

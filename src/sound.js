@@ -96,6 +96,7 @@ export class TrainSound {
     this.squeal = this.layer(2300, 18)
     this.flange = this.layer(1100, 36)
     this.brake = this.layer(750, 0, 'sine', 0.18)
+    this.passingDoors = new Map()
     this.stepCount = 0
     this.hornAt = -1
     this.ready = loadFoley(c)
@@ -237,14 +238,41 @@ export class TrainSound {
       layer[0].setTargetAtTime(clamp(hz * pitch, 20, 12700), now, lag)
       layer[1].setTargetAtTime(level * scale, now, lag)
     }
-    const facing = s.opposing == null ? Infinity : s.opposing - seat.eye
+    const nearest = s.contacts[0]
+    const facing = nearest ? nearest.at - seat.eye : Infinity
     const proximity = 1 / (1 + Math.max(0, Math.abs(facing) - (s.opposingSpec ?? s.spec).total * 0.5) / 14)
     const fast = Math.min(1, (s.opposingSpeed ?? 12) / 16)
-    const passingPan = seat.pan(-4.4, seat.z - clamp(facing, -7, 7))
+    const passingPan = seat.pan(nearest?.lane ?? -4.4, seat.z - clamp(facing, -7, 7))
+    const old = this.passingDoors
+    this.passingDoors = new Map()
+    for (const other of s.contacts) {
+      const before = old.get(other.train.id)
+      this.passingDoors.set(other.train.id, other.door)
+      if (before === undefined || other.door === before) continue
+      const offset = other.at - seat.eye
+      const angle = seat.pan(other.lane, seat.z - clamp(offset, -4.6, 4.6))
+      const dist = Math.hypot(
+        Math.abs(other.lane - seat.x),
+        Math.max(0, Math.abs(offset) - other.spec.total * 0.5),
+      )
+      const level = clamp(5.6 / (dist + 1.7), 0, 1) * (outside ? 0.84 : 0.29)
+      if (before === 1) this.play('chime', level * 0.126, angle, 0.995)
+      if (before === 1 || before === 0)
+        this.play(
+          /^R(46|62|68)/.test(other.spec.model) ? 'pneumatic' : 'servo',
+          level * 0.192,
+          angle,
+          s.rate,
+          0.14 / s.rate,
+        )
+      if (other.door === 0 || other.door === 1) this.play(other.door ? 'stop' : 'latch', level * 0.245, angle)
+    }
     this.passing[2].setTargetAtTime(passingPan, now, 0.082)
     this.rush[2].setTargetAtTime(passingPan, now, 0.084)
-    update(this.passing, facing > 0 ? 308 : 234, proximity * (0.05 + fast * 0.28), 1, 1)
-    update(this.rush, facing > 0 ? 1142 : 843, proximity * 0.14 * fast, 1, 1)
+    const approaching = facing > 0 === (nearest?.reverse ?? true)
+    const close = proximity * clamp(11 / (Math.abs((nearest?.lane ?? 0) - seat.x) + 4), 0.22, 1)
+    update(this.passing, approaching ? 308 : 234, close * (0.045 + fast * 0.28), 1, 1)
+    update(this.rush, approaching ? 1142 : 843, close * 0.14 * fast, 1, 1)
     const drift = 1 + Math.sin(now * 0.37) * 0.072 + Math.cos(now * 0.69) * 0.025
     update(this.fan, outside ? 316 : 162, (outside ? 0.077 : 0.11) * drift, 1, 1)
     update(this.ambient, seat.sky ? 488 : 335, seat.sky ? 0.048 : 0.031, 1, 1)

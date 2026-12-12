@@ -745,6 +745,7 @@ function App({ data }) {
       at,
       explore: mode === 'walk' || mode === 'arrival' ? chosen.p.stops.indexOf(stationId) : null,
       waitForTrain: mode === 'arrival',
+      boarding: mode === 'island' ? position : null,
       position,
     })
   }

@@ -2,15 +2,11 @@ import { afterMovement, checkWait, startApproach, startDeparture, skipWait } fro
 import { speedCurve, trackSection } from './railway.js'
 import { adjacentTrains, approachSpeed, nextForecast } from './tracking.js'
 import { Walker } from './walk.js'
-import { clamp, stateAt, stock } from './network.js'
+import { clamp, stateAt } from './network.js'
+import { encounters } from './encounters.js'
+import { vehicleSpec } from './consist.js'
+export { vehicleSpec }
 
-export function vehicleSpec(line) {
-  const [model, cars] = stock(line)
-  const small = '1234567'.includes(line[0]) || line === 'GS'
-  const long = /^R(46|68)/.test(model)
-  const length = small ? 15.65 : long ? 22.86 : 18.35
-  return { model, cars, width: small ? 2.64 : 3.04, length, total: cars * length, doors: small ? 3 : 4 }
-}
 export class Operation {
   constructor(session) {
     const { train, mode, at } = session
@@ -18,7 +14,7 @@ export class Operation {
     this.p = train.p
     this.mode = mode
     this.spec = vehicleSpec(this.p.line)
-    this.clock = at
+    this.clock = session.boarding?.clock ?? at
     this.sky = session.sky ?? 'local'
     this.traffic = session.traffic ?? []
     this.report = train.live ? train : null
@@ -26,9 +22,8 @@ export class Operation {
     this.baseline = this.clock
 
     this.camera = mode === 'ride' ? 'Passenger' : 'Cab'
-    const s = stateAt(train, at)
+    const s = stateAt(train, this.clock)
     this.d = s.d
-    this.encounter()
     this.i = s.i
     this.speed = Math.min(24, s.speed, Math.sqrt(Math.max(0, 2 * this.remaining)))
     this.power = 0
@@ -48,6 +43,13 @@ export class Operation {
     this.maxSpeed = 24.55
     this.hold = false
     this.walker = new Walker(this)
+    if (session.boarding && this.open && this.p.stops[this.i] === session.boarding.station) {
+      const { door, look, pitch } = session.boarding
+      this.walker.z = clamp(door, 1.94, this.spec.total - 0.63)
+      this.walker.x = this.walker.platform.side * 0.67
+      this.walker.face(look, pitch)
+      this.dwell = clamp(train.times[this.i * 2 + 1] - this.clock - 1.96, 4, 60)
+    }
     if (session.explore != null) {
       this.reset(session.explore)
       this.walker.placeOutside(true)
@@ -60,6 +62,7 @@ export class Operation {
       }
       if (session.waitForTrain) this.lookForTrain(Math.max(0, train.times[this.i * 2] - at))
     }
+    this.encounter()
     if (session.windowSeat && this.camera === 'Passenger') this.walker.windowSeat(session.windowSeat, 4.12)
   }
   // Wall-clock traffic and a player's run have different clocks. Keep
@@ -100,28 +103,13 @@ export class Operation {
     if (!this.following) return 10
     return clamp(nextForecast(this.report, this).departure - this.clock - 1.96, min, 90)
   }
-  // Project counter-direction traffic from the most recent snapshot onto the
-  // adjacent track only where both stopping patterns share the same corridor.
   encounter() {
-    this.opposing = null
-    this.opposingService = null
-    for (const train of this.traffic) {
-      if (this.clock > train.times.at(-1)) continue
-      const { i, d } = stateAt(train, this.clock)
-      const p = train.p
-      const a = this.p.stops.indexOf(p.stops[i - 1]),
-        b = this.p.stops.indexOf(p.stops[i])
-      if (a < 0 || b < 0 || a <= b) continue
-      const distance = p.dist[i] - p.dist[i - 1]
-      const shared = this.p.dist[a] - this.p.dist[b]
-      if (Math.abs(distance - shared) > distance * 0.12) continue
-      const at = this.p.dist[a] - ((d - p.dist[i - 1]) * shared) / distance
-      if (at > this.d - this.spec.total - 30 && at < this.d + this.spec.total + 140) {
-        this.opposing = at
-        this.opposingService = p.line + '/' + p.direction
-        break
-      }
-    }
+    this.contacts = encounters(this)
+    const closest = this.contacts[0]
+    this.opposing = closest?.at ?? null
+    this.opposingService = closest?.service ?? null
+    this.opposingSpec = closest?.spec
+    this.opposingSpeed = closest?.speed
   }
   get stationIndex() {
     return this.visit?.index ?? this.i
@@ -211,8 +199,8 @@ export class Operation {
     this.walker.update(elapsed)
     let dt = elapsed * this.rate
     this.clock += dt
-    this.encounter()
     if (checkWait(this, dt)) {
+      this.encounter()
       this.alertTime -= dt
       return
     }
@@ -223,6 +211,7 @@ export class Operation {
       dt -= step
     }
     afterMovement(this, previous)
+    this.encounter()
   }
   step(dt) {
     if (this.finished) return

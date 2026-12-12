@@ -77,18 +77,30 @@ function stripMap(view, c) {
   view.stripAligned = aligned
 }
 
-export function trainSigns(view) {
-  const { p } = view.sim
-  view.paint('disc', 256, 256, (c) => {
+export function routeSigns(view, p, spec, numbers, prefix = '') {
+  const paint = (name, w, h, draw) => view.paint(prefix + name, w, h, draw, !!prefix)
+  paint('disc', 256, 256, (c) => {
     fill(c, 0, 0, 256, 256, '#13171b')
     badge(c, p.line, 128, 128, 124)
   })
-  view.paint('destination', 1024, 128, (c) => {
+  paint('destination', 1024, 128, (c) => {
     fill(c, 0, 0, 1024, 128, '#090b0c')
     text(c, bullet(p.line) + '  ' + p.dest.toUpperCase(), 512, 66, 92, '#ffbe58', 'center', 980, 'monospace')
     for (let i = 0; i < 128; i += 5) fill(c, 0, i, 1024, 1.1, '#151412')
     for (let i = 0; i < 1024; i += 5) fill(c, i, 0, 1.1, 128, '#151412')
   })
+  for (let car = 0; car < spec.cars; car++) {
+    const number = numbers?.[car] ?? 7811 + car
+    paint('number' + car, 512, 128, (c) => {
+      fill(c, 0, 0, 512, 128, '#17191b')
+      text(c, String(number), 256, 69, 124, '#fff', 'center')
+    })
+  }
+}
+
+export function trainSigns(view) {
+  const { p, spec } = view.sim
+  routeSigns(view, p, spec, view.numbers)
   view.paint('flag', 300, 160, (c) => {
     fill(c, 0, 0, 300, 160, '#fff')
     for (let i = 0; i < 13; i += 2) fill(c, 0, (i * 160) / 13, 300, 160 / 13, '#c92731')
@@ -106,13 +118,6 @@ export function trainSigns(view) {
     text(c, 'New York City', 128, 170, 26, '#fff', 'center')
     text(c, 'Subway', 128, 198, 26, '#fff', 'center')
   })
-  for (let car = 0; car < view.sim.spec.cars; car++) {
-    const number = view.numbers?.[car] ?? 7811 + car
-    view.paint('number' + car, 512, 128, (c) => {
-      fill(c, 0, 0, 512, 128, '#17191b')
-      text(c, String(number), 256, 69, 124, '#fff', 'center')
-    })
-  }
   view.paint('caution', 768, 96, (c) => {
     fill(c, 0, 0, 768, 96, '#141414')
     text(c, 'Do not lean on door', 384, 50, 61, '#fff', 'center')

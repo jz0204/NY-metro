@@ -26,7 +26,7 @@ export const packedVertex = `
   attribute vec4 frameData;
   attribute vec3 shade;
   uniform highp sampler2D track;
-  uniform float distanceAlong, door, doorSide, power, opposing, otherLane;
+  uniform float distanceAlong, door, doorSide, power;
   varying vec3 coord, n, viewDir, tint;
   varying vec2 texUV,across;
   flat varying vec3 properties;
@@ -38,18 +38,27 @@ export const packedVertex = `
     across=frameData.zw;
     bool train=surface.z>2.5&&surface.z<7.5;
     if(train){
-      bool passing=surface.z>4.5;
-      if(passing){p.x=otherLane-p.x;p.z=-opposing-p.z;n.xz*=-1.;}
-      else p.z-=distanceAlong;
-      if(surface.w>1.5){
+      int slot=int(max(0.,surface.z-4.));
+      float local=p.z;
+      if(slot>0){
+        vec4 v=visitors[slot-1];
+        if(p.x*v.w>0.)local+=surface.w*abs(v.w);
+        p.x=v.y+v.z*p.x;
+        p.z=v.z*local-v.x;
+        n.xz*=v.z;
+      } else if(surface.w>1.5){
+        p.z-=distanceAlong;
         float a=-.65*power;
         vec2 pivot=vec2(2.224,.249-distanceAlong);
         mat2 rot=mat2(cos(a),sin(a),-sin(a),cos(a));
         p.yz=pivot+rot*(p.yz-pivot);
         n.yz=rot*n.yz;
-      }else if(p.x*doorSide>0.)p.z+=surface.w*door;
-      float local=passing?-p.z-opposing:p.z+distanceAlong;
-      vec4 f=carPose(frameData.x,local,passing);
+        local=p.z+distanceAlong;
+      }else{
+        if(p.x*doorSide>0.)local+=surface.w*door;
+        p.z=local-distanceAlong;
+      }
+      vec4 f=carPose(frameData.x,local,slot);
       across=normalize(f.zw);
       world=vec3(f.x+p.x*across.x,p.y,f.y+p.x*across.y);
     }else{
@@ -223,7 +232,11 @@ export class Visibility {
     this.frustum.setFromProjectionMatrix(this.viewport)
     this.frames = uniforms.carriage.value
     this.spec = view.sim.spec
-    this.lane = uniforms.otherLane.value
+    this.contacts = view.sim.contacts
+    this.trains = [
+      null,
+      ...uniforms.visitors.value.map((_, i) => this.contacts.find((t) => t.slot === i + 1)),
+    ]
     this.eye = camera.position
     this.skip = view.renderer.getPixelRatio() < 0.7 ? 0.00245 : 0.00083
   }
@@ -244,9 +257,12 @@ export class Visibility {
         const r = b[i + 3],
           group = b[i + 4]
         if (group > 2.5 && group < 7.5) {
-          const passing = group > 4.5
-          if (passing) x = this.lane - x
-          carFrame(frames, this.spec, z, t, passing)
+          const slot = Math.max(0, group - 4)
+          const contact = this.trains[slot]
+          if (slot > 0 && !contact) continue
+          const reverse = contact?.reverse ?? false
+          if (contact) x = contact.lane + (reverse ? -x : x)
+          carFrame(frames, contact?.spec ?? this.spec, z, t, reverse, slot)
           z = t[1] + x * t[3]
           x = t[0] + x * t[2]
         }

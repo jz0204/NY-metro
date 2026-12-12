@@ -2,16 +2,16 @@ import { point } from '../network.js'
 
 // The longest scheduled consist is the 11-car Flushing line train. A pose
 // stores [centre x, centre z, unit right x, unit right z] in world metres.
-// Keep a separate block for the train travelling in the other direction.
+// Keep separate blocks for the two closest trains on adjacent tracks.
 export const maxCars = 11
-export const poses = () => new Float32Array(8 * maxCars)
+export const poses = () => new Float32Array(12 * maxCars)
 
-export function positionCars(buffer, path, spec, centre, opposite = false) {
+export function positionCars(buffer, path, spec, centre, opposite = false, slot = Number(opposite)) {
   const { length, cars, total } = spec
   const pivot = length * 0.5 - 2.36
   const sign = opposite ? -1 : 1
   for (let i = 0; i < cars; i++) {
-    const offset = (i + (opposite ? maxCars : 0)) * 4
+    const offset = (i + maxCars * slot) * 4
     const distance = centre + sign * (total * 0.5 - (i + 0.5) * length)
     const [ax, az] = point(path, distance + pivot)
     const [bx, bz] = point(path, distance - pivot)
@@ -25,9 +25,9 @@ export function positionCars(buffer, path, spec, centre, opposite = false) {
 
 // Use the mesh's anchor to choose a car, even for hardware protruding
 // beyond the cab end. Each compartment and its rider share the same frame.
-export function carFrame(buffer, spec, z, out = [], opposite = false) {
+export function carFrame(buffer, spec, z, out = [], opposite = false, slot = Number(opposite)) {
   const j = Math.max(0, Math.min(spec.cars - 1, Math.floor(z / spec.length)))
-  const b = 4 * (j + (opposite ? maxCars : 0))
+  const b = 4 * (j + maxCars * slot)
   const along = (opposite ? -1 : 1) * (z - (j + 0.5) * spec.length)
   const rx = buffer[b + 2],
     rz = buffer[b + 3]
@@ -39,12 +39,21 @@ export function carFrame(buffer, spec, z, out = [], opposite = false) {
 }
 
 export const articulatedShader = `
-  uniform vec4 carriage[${maxCars * 2}];
+  uniform vec4 carriage[${maxCars * 3}];
   uniform float carLength,carLast;
-  vec4 carPose(float origin,float local,bool passing){
-    float j=clamp(floor(origin/carLength),0.,carLast);
-    vec4 f=carriage[int(j)+(passing?${maxCars}:0)];
-    float along=(local-(j+.5)*carLength)*(passing?-1.:1.);
+  // front in track space, lateral offset, direction and signed door position
+  uniform vec4 visitors[2];
+  uniform vec2 bodies[2];
+  vec4 carPose(float origin,float local,int slot){
+    vec2 body=vec2(carLength,carLast);
+    float direction=1.;
+    if(slot>0){
+      body=bodies[slot-1];
+      direction=visitors[slot-1].z;
+    }
+    float j=clamp(floor(origin/body.x),0.,body.y);
+    vec4 f=carriage[int(j)+slot*${maxCars}];
+    float along=(local-(j+.5)*body.x)*direction;
     f.xy+=along*vec2(-f.w,f.z);
     return f;
   }

@@ -1,3 +1,4 @@
+import { islandBoarding } from './encounters.js'
 import { openSpan } from './scene/architecture.js'
 import { clamp } from './network.js'
 import { platformAt } from './railway.js'
@@ -229,7 +230,11 @@ export class Walker {
       const limit = w - (crossRow ? 1.182 : seat ? 0.824 : 0.36)
       if (x * side < -limit || (!inGate && x * side > limit)) return
     } else if (area === 'platform') {
-      if (zz < -pl.pad + 1.84 || zz > pl.rear - 1.84 || u > width - 0.35) return
+      if (zz < -pl.pad + 1.84 || zz > pl.rear - 1.84) return
+      if (u > width - 0.35) {
+        if (!s.boarding) s.boarding = islandBoarding(s, z, 0.45)
+        return
+      }
       if (u < 0.225 && !inGate) return
       if (hallSection(hall, zz)) {
         if (Math.abs(u - hall.center) < hall.half + 0.25 && zz < hall.end + 0.22) {
