@@ -127,3 +127,7 @@ This independent project is for simulation. Consult the [MTA](https://www.mta.in
 ### Regenerate the optional datasets
 
 The project already includes the compiled files. To rebuild them, install curl, Python 3 and GDAL with `ogr2ogr` and OpenFileGDB support, install `scripts/requirements.txt` in a virtual environment, then run `npm run data` and `npm run survey`. Data downloads are cached in `.cache/`. Move cached inputs aside to get fresh source releases. Service changes may require updates to the directional track matches. Review the generated data and run tests before packaging.
+
+## License
+
+The original game code is available under the [MIT License](LICENSE). Third-party libraries and data retain their own terms. See the [data sources](#data-sources) and [map credits](public/map-data.md).
