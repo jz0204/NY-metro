@@ -1,0 +1,8 @@
+numpy==2.3.5
+scipy==1.17.0
+opencv-python-headless==5.1.0.95
+soundfile==0.14.0
+skia-python==144.1
+fonttools==4.61.1
+Brotli==1.2.1
+playwright==1.62.0
