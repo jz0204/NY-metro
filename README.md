@@ -90,6 +90,14 @@ To regenerate the eight commuter models and their texture atlas, install `script
 - `npm run standalone` embeds the application, maps, fonts, timetable, imagery and audio in `dist/MetroSim-NYC.html`. Open the saved file in your browser. It works offline with scheduled traffic.
 - `npm run package` refreshes both editions, copies the site into `site/` for the included hosting configuration, and puts a playable copy in `downloads/`.
 
+### Deploy from GitHub to Vercel
+
+In [Vercel](https://vercel.com/new), import the existing `jz0204/NY-metro` repository. If you already have a Vercel project for this game, connect it under **Settings → Git** instead. Give the Vercel GitHub app access to this private repository. Keep the root directory at the repository root and the production branch on `main`.
+
+Vercel reads `vercel.json`, installs the locked dependencies and runs `npm run build:site`. Only `dist/site` is published. The browser requests live data directly from the MTA. No API keys or server functions are required. The standalone downloads and trailer remain on GitHub.
+
+After linking the project, push changes to `main` for production. Check **Deployments** for the commit SHA and **Ready** status. The Git integration also supports preview URLs for other branches.
+
 ## Traffic and fidelity
 
 The app polls eight feeds every 20 seconds. The data menu shows feed ages. **Mixed** means some services use the base timetable. Reports older than 125 seconds age out. Station reports, stop predictions and route geometry give an estimate of a train's location and speed between stops. Network policy or a missed poll can affect coverage.

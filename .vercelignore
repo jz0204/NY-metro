@@ -1,0 +1,7 @@
+.cache/
+.openai/
+.venv/
+dist/
+downloads/
+film/
+site/

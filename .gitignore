@@ -7,6 +7,8 @@ __pycache__/
 .venv/
 .env
 .env.local
+.vercel/
+.env.*.local
 .DS_Store
 
 film/.work/
