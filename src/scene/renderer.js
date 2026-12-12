@@ -3,9 +3,12 @@ import { illumination } from '../sky'
 import { backdrop, landscapes } from './horizon'
 import { carFrame, positionCars, poses, articulatedShader } from './articulation.js'
 import { flatten, packedVertex, motionVertex, motionFragment, Visibility } from './software'
-import { sash, crown, tube, seatPan, vaultProfile } from './profiles'
+import { prepareInstances, InstanceVisibility } from './visibility'
+import { sash, weatherseal, crown, tube, seatPan, vaultProfile } from './profiles'
 import { shading, skyLight, Lens } from './lighting'
-import { CarReflections } from './reflection'
+import { Occlusion } from './occlusion'
+import { surfaceScan } from './relief'
+import { CarReflections, PlatformReflections } from './reflection'
 import { assignCars } from '../infrastructure'
 import { asset } from '../assets'
 import * as T from 'three'
@@ -38,6 +41,8 @@ const vertex = `
   ${articulatedShader}
   attribute vec4 surface;
   uniform float mirrorSide;
+  uniform mat4 lightMatrix;
+  varying vec3 lightSpace;
   uniform highp sampler2D track;
   uniform float distanceAlong, door, doorSide, power;
   varying vec3 coord, n, viewDir, tint;
@@ -58,6 +63,7 @@ const vertex = `
         texUV=uv;
       #endif
       properties=vec3(surface.xy,2.);
+      lightSpace=(lightMatrix*vec4(p,1.)).xyz;
       gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(p-cameraPosition),1.);
       return;
     }
@@ -123,6 +129,7 @@ const vertex = `
     #endif
     // Center on the viewer before projecting to preserve depth precision
     // across both the kilometer-scale route and millimeter-scale cab trim.
+    lightSpace=(lightMatrix*vec4(world,1.)).xyz;
     gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(world-cameraPosition),1.);
   }
 `
@@ -136,6 +143,7 @@ triangle.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2))
 const geometries = {
   triangle,
   sash: sash(),
+  seal: weatherseal(),
   bench: seatPan(false),
   bucket: seatPan(true),
   crown: crown(),
@@ -213,6 +221,7 @@ export class Batch {
       })
       mesh.frustumCulled = false
       mesh.matrixAutoUpdate = false
+      prepareInstances(mesh, this, shape)
       this.meshes.push(mesh)
       this.view.scene.add(mesh)
     }
@@ -248,6 +257,7 @@ export class View {
     this.lens = new Lens(renderer, this.low)
     this.dirty = true
     if (this.low) this.visibility = new Visibility()
+    else this.instances = new InstanceVisibility()
     this.camera = new T.PerspectiveCamera(73, 1, 0.044, 11500)
     this.focus = 1
     this.scene = new T.Scene()
@@ -259,10 +269,15 @@ export class View {
     this.uniforms = {
       track: { value: trackTexture(operation.p, this.offset) },
       mirrorSide: { value: 0 },
+      lightMatrix: { value: new T.Matrix4() },
+      lightConfig: { value: new T.Vector4(0, 0, 0, 0) },
+      occlusionMap: { value: null },
       interiorGlass: { value: 0 },
       leftGlass: { value: null },
       rightGlass: { value: null },
       filmSize: { value: new T.Vector2() },
+      exterior: { value: null },
+      shell: { value: new T.Vector3() },
       visitors: { value: [new T.Vector4(0, 0, 0, 0), new T.Vector4(0, 0, 0, 0)] },
       bodies: { value: [new T.Vector2(1, 0), new T.Vector2(1, 0)] },
       oppositeLamps: { value: new T.Vector2(0, 0) },
@@ -377,11 +392,11 @@ export class View {
         skin0: '.026',
         skin1: '.009',
         skin2: '.001',
-        skin3: '.002',
-        mat0: '.015',
+        skin3: '.00022',
+        mat0: '.009',
         mat1: '.0028',
-        mat2: '.008',
-        mat3: '.002',
+        mat2: '.0045',
+        mat3: '.00024',
         tactile: '.008',
       }
       if (bump[image]) defines.BUMP = bump[image]
@@ -393,8 +408,9 @@ export class View {
         defines.FACADES = 1
         defines.BLOCK_STYLE = Number(image.at(-1))
       }
+      const relief = surfaceScan(this, image, defines)
       const mat = new T.ShaderMaterial({
-        uniforms: { ...this.uniforms, image: { value: this.images.get(image) ?? null } },
+        uniforms: { ...this.uniforms, ...relief, image: { value: this.images.get(image) ?? null } },
         vertexShader: this.low ? packedVertex : vertex,
         fragmentShader: landscape ? backdrop : shading,
         defines,
@@ -706,10 +722,20 @@ export class View {
     }
     u.fastMotion.value = fast ? 1 : 0
     u.interiorGlass.value = seat && !walker.outside ? 1 : 0
+    if (!this.low) {
+      this.shadows ??= new Occlusion(this, vertex)
+      this.shadows.render(location)
+    }
+    u.shell.value.set(0, 0, 0)
+    if (!this.low && seat && walker.area === 'platform') {
+      this.platformGlass ??= new PlatformReflections(this)
+      this.platformGlass.render()
+    }
     if (u.interiorGlass.value && !this.low) {
       this.reflections ??= new CarReflections(this)
       this.reflections.render()
     }
+    this.instances?.select(this, camera, this.renderer.domElement.height)
     this.lens.render(this.scene, camera, fast)
   }
   dispose() {
@@ -724,6 +750,8 @@ export class View {
     for (const mat of this.runningMaterials.values()) mat.dispose()
     for (const tex of this.images.values()) tex.dispose()
     this.uniforms.track.value.dispose()
+    this.platformGlass?.dispose()
+    this.shadows?.dispose()
     this.reflections?.dispose()
     this.lens.dispose()
     this.renderer.dispose()

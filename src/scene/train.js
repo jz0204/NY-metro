@@ -375,12 +375,16 @@ function sidePanels(b, w, side, start, end, old, newest, detail) {
       width = span - 0.41
     b.group = 4
     b.add('plane', x, 2.426, mid, width, 0.692, 1, 0xffffff, 0.145, 0, 'glass', 0, pi / 2)
-    if (detail) b.add('sash', x, 2.429, mid, width, 0.714, 0.148, 0x1d2021, 0.41, 0, '', 0, pi / 2)
+    const close = detail || (start < 0.5 && !b.visitor && (!b.view.low || b.z === 0))
+    if (close) {
+      b.add('sash', x, 2.432, mid, width, 0.737, 0.096, metal, 0.39, 0, 'mat3', 0, pi / 2)
+      b.add('seal', x, 2.432, mid, width, 0.737, 0.113, 0x16181a, 0.23, 0, '', 0, pi / 2)
+    }
     for (const dir of [-1, 1]) {
-      b.box(x, 2.427, mid + dir * (span / 2 - 0.094), 0.097, 0.753, 0.195, metal, 0.42, 0, 'mat3')
+      b.box(x, 2.427, mid + dir * (span / 2 - 0.108), 0.097, 0.753, 0.22, metal, 0.42, 0, 'mat3')
+      if (close) continue
       b.box(x, 2.431, mid + (dir * width) / 2, 0.135, 0.752, 0.078, black, 0.31)
       b.box(x, 2.427 + dir * 0.369, mid, 0.142, 0.066, width, black, 0.41)
-      if (detail) b.box(x, 2.427 + dir * 0.326, mid, 0.138, 0.017, width, chrome, 0.78)
     }
   }
   if (!detail) {
@@ -487,7 +491,48 @@ function doors(b, w, side, z, detail, old) {
   b.group = 4
   b.box(x, 3.212, z, 0.099, 0.303, 1.34, metal, 0.51, 0, 'mat3')
   b.box(x, 1.141, z, 0.132, 0.054, 1.34, chrome, 0.66)
+  // Two outward-facing lenses above the leading jamb. Controlled by the
+  // actual door state and platform side for this particular consist.
+  b.box(side * (w + 0.006), 3.208, z - 0.704, 0.031, 0.159, 0.086, 0x303536, 0.58)
+  b.add(
+    'disk',
+    side * (w + 0.027),
+    3.239,
+    z - 0.704,
+    0.055,
+    0.023,
+    0.055,
+    0xef240e,
+    0.24,
+    -2,
+    '',
+    0,
+    0,
+    pi / 2,
+  )
+  b.add('disk', side * (w + 0.027), 3.174, z - 0.704, 0.05, 0.021, 0.05, 0x584733, 0.34, 0, '', 0, 0, pi / 2)
   if (detail) {
+    b.box(side * (w + 0.001), 3.057, z, 0.019, 0.02, 1.347, 0x515557, 0.71)
+    for (const dir of [-1, 1]) {
+      b.box(side * (w + 0.009), 2.108, z + dir * 0.682, 0.043, 1.89, 0.024, 0x777e81, 0.76)
+      for (let j = 0; j < 6; j++)
+        b.add(
+          'disk',
+          side * (w + 0.031),
+          1.262 + j * 0.34,
+          z + dir * 0.682,
+          0.012,
+          0.004,
+          0.012,
+          0xb1b6b7,
+          0.69,
+          0,
+          '',
+          0,
+          0,
+          pi / 2,
+        )
+    }
     b.group = 3
     for (let i = 0; i < 5; i++) b.box((w - 0.03 * i) * side, 1.177, z, 0.014, 0.011, 1.296, 0xbdbab4, 0.89)
     architrave(b, w, side, z, old)
@@ -500,12 +545,16 @@ function doors(b, w, side, z, detail, old) {
     b.slide = dir * 0.588
     const mid = z + 0.316 * dir
     b.add('plane', x, 2.426, mid, 0.46, 0.691, 1, 0xffffff, 0.16, 0, 'glass', 0, pi / 2)
-    if (detail) b.add('sash', x, 2.424, mid, 0.491, 0.715, 0.086, 0x222428, 0.28, 0, '', 0, pi / 2)
+    if (detail) {
+      b.add('sash', x, 2.424, mid, 0.491, 0.715, 0.059, 0xb9c2c9, 0.46, 0, 'mat3', 0, pi / 2)
+      b.add('seal', x, 2.424, mid, 0.491, 0.715, 0.077, 0x181b1d, 0.23, 0, '', 0, pi / 2)
+    }
     b.box(x, 1.61, mid, 0.059, 0.946, 0.626, 0xb9c2c9, 0.46, 0, 'mat3')
     b.box(x, 2.912, mid, 0.056, 0.316, 0.626, 0xcfd5d6, 0.54, 0, 'mat3')
     b.box(x, 2.105, mid - dir * 0.302, 0.089, 1.92, 0.024, black, 0.24)
     for (const sign of [-1, 1]) {
       b.box(x, 2.424, mid + 0.272 * sign, 0.064, 0.753, 0.083, 0xa5a9ad, 0.68)
+      if (detail) continue
       b.box(x, 2.428, mid + 0.233 * sign, 0.083, 0.706, 0.045, black, 0.28)
       b.box(x, 2.427 + 0.347 * sign, mid, 0.082, 0.041, 0.461, black, 0.27)
     }
@@ -538,6 +587,7 @@ export function buildTrain(view, other = null, trail = false, active = 1) {
   const b = new Batch(view)
   const { spec, p } = other || view.sim
   b.equipment = spec
+  b.visitor = !!other
   const { length, cars, width, doors: count } = spec
   const old = vintage(p.line),
     newest = spec.model.startsWith('R211')
@@ -637,6 +687,7 @@ export function buildTrain(view, other = null, trail = false, active = 1) {
         start = z + 0.67
         if (j === 1) {
           b.group = 4
+          b.box(side * (w + 0.003), 3.025, z + 1.604, 0.02, 0.258, 1.735, 0x64686a, 0.6)
           b.box(side * (w + 0.008), 3.025, z + 1.604, 0.023, 0.235, 1.711, 0xffffff, 0, 0.91, 'destination')
         }
         if (side === 1) {
@@ -650,6 +701,7 @@ export function buildTrain(view, other = null, trail = false, active = 1) {
       }
       sidePanels(b, w, side, start, length - 0.109, old, newest, detail)
       b.group = 4
+      b.box(side * (w + 0.002), 3.094, 0.71, 0.02, 0.231, 0.76, 0x60666a, 0.72)
       b.box(side * (w + 0.006), 3.094, 0.71, 0.02, 0.212, 0.738, 0xffffff, 0, 0.43, 'number' + car)
       b.box(side * (w + 0.006), 1.721, 0.611, 0.022, 0.257, 0.446, 0xffffff, 0, 0.61, 'flag')
       b.box(side * (w + 0.006), 1.665, 1.272, 0.022, 0.269, 0.269, 0xffffff, 0, 0.37, 'logo')

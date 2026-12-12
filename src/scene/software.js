@@ -1,5 +1,5 @@
 import { windows } from '../sky'
-import { carFrame, articulatedShader } from './articulation.js'
+import { carFrame, articulatedShader, project } from './articulation.js'
 import {
   BufferGeometry,
   BufferAttribute,
@@ -73,21 +73,6 @@ export const packedVertex = `
     gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(-d),1.);
   }
 `
-
-// The rail texture stores the centre and unit right vector every four metres.
-function project(data, x, z, t) {
-  const s = (1024 - z) * 0.25,
-    k = s | 0,
-    f = s - k,
-    i = k * 4
-  const r = data[i + 2] + f * (data[i + 6] - data[i + 2])
-  const b = data[i + 3] + f * (data[i + 7] - data[i + 3])
-  const l = 1 / Math.sqrt(r * r + b * b)
-  t[2] = r * l
-  t[3] = b * l
-  t[0] = data[i] + f * (data[i + 4] - data[i]) + x * t[2]
-  t[1] = data[i + 1] + f * (data[i + 5] - data[i + 1]) + x * t[3]
-}
 
 export function flatten(batch, shapes) {
   const track = batch.view.uniforms.track.value.image.data

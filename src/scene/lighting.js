@@ -1,3 +1,5 @@
+import { occlusionShader } from './occlusion'
+import { reliefShader } from './relief'
 import { windows } from '../sky'
 import * as T from 'three'
 
@@ -20,8 +22,30 @@ export const shading = `
   uniform float mirrorSide,interiorGlass,door,trainPresent;
   #ifdef GLASS
     uniform sampler2D leftGlass,rightGlass;
-    uniform vec2 filmSize;
   #endif
+  #ifndef LOW_POWER
+    uniform vec2 filmSize;
+    uniform vec3 shell;
+    uniform sampler2D exterior;
+    bool onShell(float group,vec3 normal){
+      if(shell.x<3.5||group!=shell.x)return false;
+      if(shell.z<1.5) return abs(coord.x-shell.y)<.172&&abs(normal.x)>.71;
+      float at=coord.z;
+      if(group>4.5){
+        vec4 v=visitors[int(group)-5];
+        at=(at-distanceAlong+v.x)*v.z;
+      }
+      return abs(at-shell.y)<.493&&abs(normal.z)>.71;
+    }
+    vec3 stationProbe(vec3 normal,float blur){
+      vec2 uv=gl_FragCoord.xy/filmSize;
+      uv.x=1.-uv.x;
+      uv+=vec2(shell.z>1.5?normal.x:-normal.z,normal.y)*(.041+.014*blur);
+      return min(vec3(3.),textureLod(exterior,uv,blur).rgb);
+    }
+  #endif
+  ${occlusionShader}
+  ${reliefShader}
   float saturated(float x){return clamp(x,0.,1.);}
   float sq(float x){return x*x;}
   float band(float x,float w){return 1.-smoothstep(0.,w,abs(x));}
@@ -111,6 +135,10 @@ export const shading = `
     #ifdef BUMP
       N=bump(N,BUMP*grain*(1.-smoothstep(9.,22.,D)));
     #endif
+    float wear=0.;
+    #ifdef SCANNED
+      wear=finishScan(N,base,D);
+    #endif
     float x=coord.x,y=coord.y,z=coord.z;
     float metal=properties.x,glow=properties.y,g=properties.z;
     #ifdef CERAMIC
@@ -160,6 +188,13 @@ export const shading = `
         env=env*.156+.047*grain+interior*vec3(.819,.966,.987);
         alpha=clamp(amount,.092,.46);
       }
+      #ifndef LOW_POWER
+        if(onShell(g,N)){
+          vec3 stationImage=stationProbe(N,.11+grain*.69);
+          env=mix(env,stationImage*vec3(.78,.951,1.06),.84)+vec3(.011,.021,.038);
+          alpha=clamp(.218+.409*fres+.061*grain,.16,.68);
+        }
+      #endif
       gl_FragColor=vec4(env,alpha);
       return;
     #elif defined(HALO)
@@ -167,6 +202,11 @@ export const shading = `
       float amount=exp2(-14.*radial*radial)*(1.-radial);
       gl_FragColor=vec4(tint*amount*exp2(-.034*D)*(car?1.37:.36),.69);
       return;
+    #endif
+    float visibility=1.,mode=0.;
+    #ifndef LOW_POWER
+      visibility=castVisibility();
+      mode=lightConfig.w;
     #endif
     base*=base;
     vec3 lighting;
@@ -248,13 +288,13 @@ export const shading = `
       spec=((.11+.61*station)*stationStrip+stripes+env+.26*fres)*reach+.69*beam;
       if(outdoor>.01){
         float direct=saturated(dot(N,sun));
-        float shade=1.;
-        if(station>.5){
+        float shade=mode==1.?.046+.954*visibility:1.;
+        if(station>.5&&mode!=1.){
           float u=x*platformSide+(5.-y)*sun.x*platformSide/max(.14,sun.y);
           float shadow=smoothstep(halfWidth-.7,halfWidth+.1,u)*(1.-smoothstep(halfWidth+platformWidth,halfWidth+platformWidth+.8,u));
           shade*=1.-.81*shadow;
         }
-        if(!car && y<1.1 && z>-.15)shade*=1.-.87*band(x+sun.x*(3.4-y),2.47);
+        if(mode!=1.&&!car && y<1.1 && z>-.15)shade*=1.-.87*band(x+sun.x*(3.4-y),2.47);
         vec3 ambient=vec3(.288,.413,.629)*(.66+.64*hemi)+vec3(.124,.093,.069)*(1.-hemi);
         vec3 night=vec3(.016,.022,.046)*(.38+hemi)+vec3(.068,.041,.025)*(1.-hemi);
         vec3 streetGlow=vec3(.124,.052,.023)*exp(-.276*abs(y+6.4))*(.62+.28*cos(x*.15+z*.24));
@@ -273,10 +313,39 @@ export const shading = `
       lighting*=1.-.81*band(x,2.55)*smoothstep(-2.8,.3,z);
       spec*=1.-.77*band(x,2.55)*smoothstep(-2.,1.,z);
     }
+    if(mode==1.){
+      if(inside){
+        float exposure=visibility*sunlight*max(0.,dot(sun,N));
+        lighting+=vec3(1.53,1.27,.89)*exposure;
+        spec+=.16*exposure;
+      } else if(outdoor>.01){
+        spec*=.48+.52*visibility;
+        lighting*=.85+.15*visibility;
+      }
+    }else if(mode==2.&&inside){
+      float contact=1.-smoothstep(1.64,2.67,y);
+      lighting*=1.-(.24+.39*contact)*(1.-visibility);
+      spec*=.79+.21*visibility;
+    }else if(mode==3.&&!inside){
+      float shade=car?.14:.23+.46*max(0.,N.y);
+      lighting*=1.-shade*(1.-visibility);
+      spec*=1.-.48*(1.-visibility);
+    }
     #ifdef STAINLESS
-      metal*=.844+.25*grain+.09*sin(y*310.);
-      base*=.925+.088*grain;
+      float grainPitch=1.-smoothstep(.002,.012,fwidth(y));
+      metal*=.822+.23*grain+.061*grainPitch*sin(y*292.);
+      base*=.938+.086*grain;
+      #ifndef LOW_POWER
+        if(onShell(g,N)){
+          float influence=.69+.22*fres;
+          float blur=clamp(2.53+.65*grain-1.77*wear+.034*D,1.5,5.);
+          spec*=.59;
+          lighting*=.84;
+          reflectedCar+=stationProbe(N,blur)*vec3(.751,.84,.925)*metal*influence;
+        }
+      #endif
     #endif
+    metal*=1.+wear*1.29;
     vec3 rgb=base*lighting+(spec*metal)*vec3(.795,.86,.959)+reflectedCar;
     #ifdef FOLIAGE
       rgb+=base*vec3(.46,.37,.166)*sunlight*saturated(-dot(N,sun))*.47;
@@ -290,9 +359,15 @@ export const shading = `
       rgb+=smoothstep(.66,.931,paint.r)*vec3(.74,.411,.136)*(.32+.51*skyMix.z);
       rgb+=skyMix.z*roomLights(coord,paint,texUV);
     #endif
-    if(glow< -1.5&&inside){
-      float flash=door<.02?.0:door<.98?.575+.425*sin(16.*time):.63;
-      rgb=x*doorSide>0.?base*(.09+flash*2.7):base*.073;
+    if(glow< -1.5&&car){
+      float progress=door,side=x*doorSide;
+      if(g>4.5){
+        vec4 v=visitors[int(g)-5];
+        progress=abs(v.w);
+        side=(x-v.y)*v.z*v.w;
+      }
+      float flash=progress<.02?.0:progress<.98?.575+.425*sin(16.*time):.63;
+      rgb=side>0.?base*(.09+flash*2.7):base*.073;
     }
     if(glow>0.){
       float selfLight=glow>=1.? (car?(y<1.9?13.:glow>1.1?3.5:1.93):5.72) : 1.03;

@@ -61,8 +61,7 @@ export function crown() {
   return g.finish()
 }
 
-// A rubber sash with true openings, depth and radiused corners. Its back
-// face is also modelled so the trim can be seen from the passenger seats.
+// Punched panel around an opening. Both sides are visible to the player.
 export function sash() {
   const g = surface('Sash'),
     rings = []
@@ -97,6 +96,69 @@ export function sash() {
     g.tri([a, b, 0.5], [c, d, -0.5], [a, b, -0.5])
   }
   return g.finish()
+}
+
+// Two rounded lips separated by a small groove in the rubber. The outer
+// edge overlaps the punched skin, the inner return wraps through the hole.
+// Both faces use the same profile so it works on both sides of the train.
+export function weatherseal() {
+  const lip = [
+    [0.503, 0.513, 0.407],
+    [0.503, 0.513, 0.506],
+    [0.498, 0.502, 0.588],
+    [0.484, 0.482, 0.611],
+    [0.479, 0.476, 0.569],
+    [0.473, 0.463, 0.616],
+    [0.46, 0.444, 0.595],
+    [0.454, 0.433, 0.512],
+    [0.454, 0.433, 0.396],
+  ]
+  const section = [
+    ...lip,
+    ...lip
+      .slice()
+      .reverse()
+      .map(([x, y, z]) => [x, y, -z]),
+  ]
+  const points = [],
+    normals = [],
+    uv = [],
+    indices = []
+  const steps = 5,
+    rings = 4 * (steps + 1)
+  for (let row = 0; row < section.length; row++) {
+    const [dx, dy, z] = section[row]
+    const before = section[(row + section.length - 1) % section.length]
+    const after = section[(row + 1) % section.length]
+    for (let i = 0; i < rings; i++) {
+      const quadrant = Math.floor(i / (steps + 1))
+      const a = (quadrant + (i % (steps + 1)) / steps) * Math.PI * 0.5
+      const cx = Math.cos(a),
+        cy = Math.sin(a)
+      const rx = dx - 0.384,
+        ry = dy - 0.348
+      const x = (quadrant === 0 || quadrant === 3 ? 0.384 : -0.384) + cx * rx
+      const y = (quadrant < 2 ? 0.348 : -0.348) + cy * ry
+      points.push(x, y, z)
+      const along = new Vector3(-rx * cy, ry * cx, 0)
+      const tangent = ([u, v, w]) => new Vector3(cx * (u - dx), cy * (v - dy), w - z).normalize()
+      const across = tangent(after).sub(tangent(before))
+      normals.push(...along.cross(across).normalize().toArray())
+      uv.push(x + 0.5, y + 0.5)
+      const p = row * rings + i,
+        q = row * rings + ((i + 1) % rings)
+      const u = (p + rings) % (rings * section.length),
+        v = (q + rings) % (rings * section.length)
+      indices.push(p, q, u, u, q, v)
+    }
+  }
+  const shape = new BufferGeometry()
+  shape.type = 'Weatherseal'
+  shape.setAttribute('position', new Float32BufferAttribute(points, 3))
+  shape.setAttribute('normal', new Float32BufferAttribute(normals, 3))
+  shape.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+  shape.setIndex(indices)
+  return shape
 }
 
 // This sweep uses inward-facing triangles. The cylindrical UV seam is

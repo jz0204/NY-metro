@@ -53,6 +53,8 @@ Use Node.js 24 LTS and npm. Maps, train textures, speech clips and the base time
 
 To rebuild the library of 22 synthesized effects, run `python3 scripts/foley.py` with NumPy and SciPy installed. The script writes `public/transit.wav` and the cue index in `src/foley.json`. No audio downloads are required.
 
+The detailed renderer casts shadows from the sun, overhead platform strips or car lights and renders the station in the train windows and brushed metal. The lighter renderer skips these extra passes. Both include the train's moving doors and indicator lights. To rebuild the four packed surface textures from [Poly Haven scans](public/map-data.md#surface-textures), install curl and ImageMagick with WebP support and run `npm run materials`.
+
 ```sh
 npm ci
 npm run dev
