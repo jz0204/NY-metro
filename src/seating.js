@@ -5,6 +5,7 @@ export const doorPositions = ({ length, doors }) =>
 export const hasPairs = ({ model }) => /^R(46|68)/.test(model)
 
 export function bayLayout(spec, start, end) {
+  if (spec.gangway && end > spec.length - 0.2) end -= 0.493
   const mixed = hasPairs(spec) && end - start > 4
   const pad = mixed ? 1.34 : 0
   const length = end - start - 2 * pad

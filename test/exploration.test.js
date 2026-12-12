@@ -96,6 +96,45 @@ test('A walking passenger cannot clip through a car wall or a closed door', () =
   move(w, 'KeyW', 2)
   assert.ok(w.x < 0.58)
 })
+test('Walk the full length of an open-gangway G in both directions while in motion', () => {
+  const sim = trainAt('G33', 'G')
+  const w = sim.walker
+  assert.equal(sim.spec.model, 'R211T')
+  sim.open = false
+  sim.door = 0
+  sim.speed = 11
+  sim.served = false
+  sim.i++
+  w.x = 0.314
+  w.face(Math.PI)
+  const cars = new Set()
+  w.keys.add('KeyW')
+  for (let i = 0; i < 420; i++) {
+    sim.advance(0.1)
+    cars.add(w.car)
+    assert.equal(w.area, 'car')
+  }
+  w.stop()
+  assert.deepEqual([...cars], [0, 1, 2, 3, 4])
+  assert.ok(w.z < sim.spec.total - 0.55 && w.z > sim.spec.total - 0.61)
+  w.face(0)
+  move(w, 'KeyW', 46)
+  assert.equal(w.car, 0)
+  assert.ok(w.z >= 1.92 && w.z < 1.96)
+  const closed = trainAt('723')
+  closed.walker.face(Math.PI)
+  move(closed.walker, 'KeyW', 6)
+  assert.equal(closed.walker.car, 0)
+})
+test('The side of a gangway and the last bench are separate collision zones', () => {
+  const s = trainAt('G33', 'G')
+  const w = s.walker
+  w.z = s.spec.length - 0.34
+  w.face(0)
+  move(w, 'KeyD', 1.4)
+  assert.ok(w.x < 0.55)
+  assert.ok(w.places.every((p) => p.z < s.spec.length - 0.61))
+})
 test('Walk the stairs to both an elevated and underground mezzanine and back', () => {
   for (const id of ['723', '721', '716', '712']) {
     const t = trainAt(id),

@@ -111,7 +111,32 @@ test('A departure board separates the held run, live estimates, opposite platfor
   assert.equal(service.report, null)
 })
 
-import { carFrame, maxCars, positionCars, poses } from '../src/scene/articulation.js'
+import { carFrame, riderFrame, halfJoin, maxCars, positionCars, poses } from '../src/scene/articulation.js'
+
+test('A G rider crosses each joint continuously through curves and matches the rigid coaches at both ends', () => {
+  const spec = vehicleSpec('G')
+  const samples = poses()
+  const p = data.byLine.G.find((p) => p.direction === 'N')
+  for (const distance of [0, 4910, 9813, 13482, ...p.dist]) {
+    positionCars(samples, p, spec, distance)
+    for (let j = 1; j < spec.cars; j++) {
+      const mid = spec.length * j
+      const a = riderFrame(samples, spec, mid - 0.0001)
+      const b = riderFrame(samples, spec, mid + 0.0001)
+      assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.001)
+      assert.ok(Math.hypot(a[2] - b[2], a[3] - b[3]) < 0.001)
+      for (let i = -12; i <= 12; i++) {
+        const z = mid + (halfJoin * i) / 12
+        const [x, y, u, v] = riderFrame(samples, spec, z)
+        assert.ok(Math.abs(Math.hypot(u, v) - 1) < 1e-6)
+        if (Math.abs(i) === 12) {
+          const end = carFrame(samples, spec, z)
+          assert.ok(Math.hypot(x - end[0], y - end[1]) < 0.0001)
+        }
+      }
+    }
+  }
+})
 
 test('Each car rotates around its own bogies without stretching its passenger compartment', () => {
   const buf = poses()

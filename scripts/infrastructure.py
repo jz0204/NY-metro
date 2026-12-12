@@ -157,7 +157,7 @@ def roster():
     for r in rows('fleet','kir5-i9xt',50000):
         if r.get('retirement_date')!='In-Service':continue
         model=r['car_class']
-        if model not in {'R62','R62A','R142','R142A','R188','R211A','R179','R160','R143','R68','R68A','R46'}:continue
+        if model not in {'R62','R62A','R142','R142A','R188','R211A','R211T','R179','R160','R143','R68','R68A','R46'}:continue
         num=r.get('car_number','')
         if not num.isdigit():continue
         lead=' A' in r.get('object_description','')

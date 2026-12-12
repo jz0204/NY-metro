@@ -120,7 +120,7 @@ test('Scenic starts board a scheduled route at the advertised window, platform o
       at: now,
       sky: item.sky,
       mode: item.mode === 'drive' ? 'drive' : 'ride',
-      explore: item.stop ? train.p.stops.indexOf(item.stop) : null,
+      explore: item.mode === 'walk' ? train.p.stops.indexOf(item.stop) : null,
       windowSeat: item.side,
     })
     assert.equal(sim.walker.outside, item.mode === 'walk')
@@ -132,6 +132,14 @@ test('Scenic starts board a scheduled route at the advertised window, platform o
     }
     if (item.side) assert.ok(sim.walker.sitting && Math.sign(sim.walker.x) === item.side)
     if (item.mode === 'drive') assert.equal(sim.camera, 'Cab')
+    if (item.id === 'gangway') {
+      assert.equal(sim.spec.model, 'R211T')
+      assert.equal(sim.walker.car, 0)
+      sim.walker.keys.add('KeyW')
+      for (let j = 0; j < 26; j++) sim.advance(0.1)
+      sim.walker.stop()
+      assert.equal(sim.walker.car, 1)
+    }
     for (let i = 0; i < 12; i++) sim.advance(0.16)
     assert.ok(Number.isFinite(sim.d + sim.speed + sim.walker.eyeHeight))
   }

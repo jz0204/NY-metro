@@ -7,10 +7,11 @@ import * as T from 'three'
 export class CarReflections {
   constructor(view) {
     this.view = view
-    const { uniforms, train } = view
+    const { uniforms, train, trail } = view
     this.camera = new T.PerspectiveCamera()
     this.camera.layers.set(1)
-    for (const mesh of train.meshes) if (!mesh.material.transparent) mesh.layers.enable(1)
+    for (const mesh of [...train.meshes, ...trail.meshes])
+      if (!mesh.material.transparent) mesh.layers.enable(1)
     this.surfaces = [-1, 1].map((side) => {
       const target = new T.WebGLRenderTarget(2, 2, {
         type: T.UnsignedByteType,
@@ -22,7 +23,7 @@ export class CarReflections {
     })
   }
   render() {
-    const { camera, scene, renderer, pose, sim, uniforms: u, train } = this.view
+    const { camera, scene, renderer, pose, sim, uniforms: u } = this.view
     const [x, y, z, yaw, pitch] = pose
     const dims = renderer.getDrawingBufferSize(u.filmSize.value)
     // Bound the cost of specular images on high-DPI screens.
@@ -32,16 +33,14 @@ export class CarReflections {
     reflected.rotation.order = 'YXZ'
     reflected.rotation.set(pitch, yaw, -camera.rotation.z)
     const w = sim.spec.width / 2 - 0.056
-    const first = train.meshes[0].visible
     const sin = Math.sin(yaw)
     const half = Math.atan(camera.aspect * Math.tan((camera.fov * Math.PI) / 360))
     // A steep downward angle can expose both sides in a wide frame.
     const edge = Math.sin(Math.min(half + Math.abs(pitch) * 0.59 + 0.087, Math.PI / 2))
-    train.visible(true)
     for (const { side, target } of this.surfaces) {
       if (side * sin < -edge) continue
       target.setSize(Math.max(1, Math.round(dims.x * ratio)), Math.max(1, Math.round(dims.y * ratio)))
-      reflected.position.set(side * 2 * w - x, y, z % sim.spec.length)
+      reflected.position.set(side * 2 * w - x, y, z)
       u.mirrorSide.value = side
       this.view.instances.select(this.view, reflected, target.height)
       renderer.setRenderTarget(target)
@@ -49,7 +48,6 @@ export class CarReflections {
     }
     u.mirrorSide.value = 0
     renderer.setRenderTarget(null)
-    train.visible(first)
   }
   dispose() {
     this.surfaces.forEach((s) => s.target.dispose())

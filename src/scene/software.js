@@ -45,7 +45,7 @@ export const packedVertex = `
       float local=p.z;
       if(slot>0){
         vec4 v=visitors[slot-1];
-        if(p.x*v.w>0.)local+=surface.w*abs(v.w);
+        if(surface.w> -1.5&&p.x*v.w>0.)local+=surface.w*abs(v.w);
         p.x=v.y+v.z*p.x;
         p.z=v.z*local-v.x;
         n.xz*=v.z;
@@ -54,10 +54,10 @@ export const packedVertex = `
         local=p.z;
         p.z-=distanceAlong;
       }else{
-        if(p.x*doorSide>0.)local+=surface.w*door;
+        if(surface.w> -1.5&&p.x*doorSide>0.)local+=surface.w*door;
         p.z=local-distanceAlong;
       }
-      vec4 f=carPose(frameData.x,local,slot);
+      vec4 f=surface.w< -1.5?jointPose(local,slot):carPose(frameData.x,local,slot);
       across=normalize(f.zw);
       world=vec3(f.x+p.x*across.x,p.y,f.y+p.x*across.y);
     }else{
@@ -149,7 +149,8 @@ export function flatten(batch, shapes) {
         } else if (image === 'mat1') {
           scaleV = Math.max(1, Math.sqrt(sy) / 1.17)
           scaleU = Math.max(1, Math.round(Math.sqrt(Math.max(sz, sx)) / 0.994))
-        } else if (image === 'skin2') scaleV = Math.max(1, Math.round(Math.sqrt(sz) / 2.9))
+        } else if (image === 'skin2' || image === 'blueFloor')
+          scaleV = Math.max(1, Math.round(Math.sqrt(sz) / 2.9))
         else if ((image === 'skin3' || image === 'mat3') && sz > 9.61) steel = true
         const repeat = steel ? Math.max(1, Math.round(Math.sqrt(sz) / 2)) : 1
         for (let v = 0; v < count; v++, n++) {
@@ -334,6 +335,7 @@ export const motionFragment = `
   ${windows}
   uniform vec3 skyMix;
   uniform float switchState[8];
+  uniform float doorOpen,doorSide,door;
   varying vec3 coord;
   varying vec3 ambient,air,n,viewDir,tint;
   varying vec2 texUV;
@@ -374,7 +376,8 @@ export const motionFragment = `
     #endif
     if(emit>.001)col=mix(col,c*(emit>=1.?3.1:1.07),min(emit,1.));
     if(properties.z==3.){
-      if(emit< -2.5)col=c*(.05+1.71*switchState[clamp(int(-emit)-3,0,7)]);
+      if(emit< -10.5)col=door>.016 && coord.x*doorSide>0.?mix(vec3(1.72,.061,.017),vec3(.043,1.711,.473),doorOpen):vec3(.106);
+      else if(emit< -2.5)col=c*(.05+1.71*switchState[clamp(int(-emit)-3,0,7)]);
       if(coord.z<1.4&&emit>.4&&coord.y<3.)col*=.19+.81*switchState[0];
       if(coord.z>1.4&&emit>1.1)col*=.04+.96*switchState[4];
     }

@@ -1,8 +1,10 @@
+import { r211Face, doorLamps } from './r211.js'
 import { Batch } from './renderer'
 import { bayLayout } from '../seating.js'
 import { ceilingTrim, trimBay, architrave } from './fittings'
 import { trainSigns, wayfinding, cockpitLabels } from './signs'
 import { vintage } from '../network'
+import { gangway } from './gangway.js'
 import { workCard, classicPanel } from './classic'
 import { switchPoint, switches, panelZ } from '../cab.js'
 
@@ -22,23 +24,12 @@ function truck(b, w, z) {
   }
 }
 
-function frontHardware(b, w, side, old, newest) {
+function frontHardware(b, w, side, old) {
   const x = (w + 0.36) * side * 0.5
   const rear = b.reverse,
     lens = rear ? 0xff2014 : 0xfff2c7
   // Separate bezels, marker lamps and the rolled seam at the skirt.
-  if (newest) {
-    b.round(x, 1.623, -0.112, w - 0.398, 0.688, 0.14, 0x173b66, 0.38)
-    b.round(x, 1.635, -0.172, w - 0.473, 0.606, 0.051, 0x0f1419, 0.43)
-    b.box(x + side * 0.074, 1.628, -0.207, 0.086, 0.431, 0.043, 0xe7d6a2, 0.87, 0, '', 0, 0, side * 0.46)
-    b.box(x + side * 0.074, 1.628, -0.238, 0.046, 0.404, 0.019, lens, 0, 1.34, '', 0, 0, side * 0.46)
-    for (let j = 0; j < 4; j++)
-      b.round(x + side * (-0.046 + j * 0.089), 1.416, -0.221, 0.074, 0.068, 0.037, lens, 0.04, 1.39)
-    b.disc(x - side * 0.247, 1.468, -0.21, 0.104, 0x99241a, 0.69, 0.5)
-    b.box(x, 1.271, -0.149, w - 0.476, 0.032, 0.032, 0xfcbd4b, 0.46)
-    for (let j = 0; j < 4; j++)
-      b.box(x - side * 0.344, 1.592 + j * 0.083, -0.218, 0.034, 0.048, 0.027, 0x3b454a, 0.38)
-  } else {
+  {
     if (old) {
       b.round(x, 1.557, -0.114, 0.573, 0.367, 0.093, 0x262625, 0.47)
       b.round(x, 1.558, -0.17, 0.536, 0.327, 0.029, 0x111012, 0.33)
@@ -78,7 +69,7 @@ function frontHardware(b, w, side, old, newest) {
     0.18,
     2.001,
     0.246,
-    newest ? 0x1e4f85 : old ? metal : 0x23272d,
+    old ? metal : 0x23272d,
     0.42,
     0,
     old ? 'skin3' : '',
@@ -87,6 +78,9 @@ function frontHardware(b, w, side, old, newest) {
   )
   b.box(side * (edge + 0.074), 2.254, 0.162, 0.023, 2.21, 0.019, 0x353433, 0.53)
   for (let j = 0; j < 6; j++) b.disc(edge * side, 1.333 + j * 0.366, -0.084, 0.017, 0xc4c3b9, 0, 0.67)
+  runningGear(b, side)
+}
+function runningGear(b, side) {
   // Coupler, truck hoses, guards and the rubber tread below the storm door.
   b.box(side * 0.232, 0.888, -0.257, 0.097, 0.177, 0.41, 0x36343a, 0.4)
   b.box(side * 0.284, 0.664, -0.355, 0.078, 0.117, 0.192, 0x504a3f, 0.41)
@@ -109,7 +103,12 @@ function frontHardware(b, w, side, old, newest) {
   b.box(side * 0.741, 0.34, -0.108, 0.231, 0.094, 0.137, 0x262629, 0.29)
 }
 function nose(b, w, old, newest) {
-  const body = newest ? 0x205495 : old ? metal : 0x282d34
+  if (newest) {
+    r211Face(b, w)
+    for (const side of [-1, 1]) runningGear(b, side)
+    return
+  }
+  const body = old ? metal : 0x282d34
   b.group = 4
   b.round(0, 1.51, 0.025, w * 1.96, 0.9, 0.21, metal, 0.34, 0, 'mat3')
   b.round(0, 3.245, 0.06, w * 1.92, 0.431, 0.25, body, 0.3, 0, old ? 'mat3' : '')
@@ -129,14 +128,13 @@ function nose(b, w, old, newest) {
     b.box(side * 0.461, 2.55, 0.005, 0.033, 1.025, 0.17, black, 0.31)
     if (side < 0) b.round(x, 2.542, -0.011, glass, 1.009, 0.057, 0x111821, 0.46)
     b.add('plane', x, 2.53, -0.085, glass, 1, 1, 0xffffff, 0.015, 0, 'glass')
-    if (newest) b.box(x, 1.86, -0.086, w - 0.37, 0.057, 0.042, 0xffce30, 0.26)
     // Wiper blade, circular headlamp, rubber gasket, marker lamp and salvage plate.
     if (!b.visitor && !b.reverse && side > 0) b.slide = 3
     b.box(x + side * 0.191, 2.489, -0.144, 0.019, 0.713, 0.017, black, 0.29, 0, '', 0, 0, -side * 0.215)
     b.box(x + side * 0.093, 2.303, -0.156, 0.016, 0.431, 0.018, 0x303538, 0.49, 0, '', 0, 0, -side * 0.451)
     b.disc(x + side * 0.187, 2.495, -0.162, 0.036, 0x242628, 0, 0.37)
     b.slide = 0
-    frontHardware(b, w, side, old, newest)
+    frontHardware(b, w, side, old)
   }
   b.round(0, 2.258, -0.092, 0.807, 2.318, 0.137, metal, 0.4, 0, 'mat3')
   b.round(0, 2.264, -0.176, 0.704, 2.18, 0.087, black, 0.35)
@@ -165,15 +163,10 @@ function nose(b, w, old, newest) {
     b.disc(0, 3.208, -0.255, 0.446, black)
     b.box(0, 3.207, -0.274, 0.36, 0.36, 0.015, 0xffffff, 0, 0.94, 'disc')
   } else {
-    if (newest) {
-      b.round(0, 3.164, -0.261, 0.418, 0.432, 0.128, 0x1a1b1f, 0.41)
-      b.box(0, 3.164, -0.332, 0.39, 0.39, 0.011, 0xffffff, 0, 1.03, 'disc')
-    } else {
-      b.round(0.823, 3.241, -0.105, 0.488, 0.446, 0.047, 0x15191d, 0.4)
-      b.box(0.823, 3.244, -0.134, 0.402, 0.399, 0.013, 0xffffff, 0, 1.03, 'disc')
-    }
+    b.round(0.823, 3.241, -0.105, 0.488, 0.446, 0.047, 0x15191d, 0.4)
+    b.box(0.823, 3.244, -0.134, 0.402, 0.399, 0.013, 0xffffff, 0, 1.03, 'disc')
     b.box(-0.813, 3.266, -0.12, 0.39, 0.23, 0.014, 0xffffff, 0, 0.31, 'flag')
-    if (!newest) b.box(0.654, 1.835, -0.137, 0.17, 0.17, 0.012, 0xffffff, 0, 0.21, 'logo')
+    b.box(0.654, 1.835, -0.137, 0.17, 0.17, 0.012, 0xffffff, 0, 0.21, 'logo')
   }
 }
 function consolePanel(b, old) {
@@ -369,6 +362,18 @@ function seats(b, side, w, from, span, old) {
     }
   }
   for (const z of [start + 0.022, start + length - 0.022]) {
+    if (fresh) {
+      // Tubular seat dividers with the diagonal rails of the R211.
+      const a = side * (w - 0.605)
+      b.pole(a, 2.344, z, 0.038, 1.594)
+      b.pole(side * (w - 0.148), 2.112, z, 0.033, 1.031)
+      b.pole(x, 1.592, z, 0.033, 0.447, chrome, 1.06, 0, pi / 2)
+      for (let j = 0; j < 4; j++)
+        b.pole(x, 1.813 + j * 0.221, z, 0.029, 0.484, chrome, 1.16, 0, side * (pi / 2 + 0.39))
+      for (const h of [1.56, 2.944, 3.125]) b.pole(a, h, z, 0.068, 0.048, chrome, 0.83)
+      b.pole(a, 2.217, z, 0.051, 0.061, chrome, 0.95)
+      continue
+    }
     b.pole(side * (w - 0.573), 2.18, z, 0.036, 2.007)
     b.pole(x, 1.968, z, 0.036, 0.445, chrome, 1.1, 0, pi / 2)
     b.round(x, 1.761, z, 0.443, 0.324, 0.028, old ? 0x8e8d82 : 0xa5aaac, 0.59, 0, 'skin3')
@@ -386,10 +391,6 @@ function seats(b, side, w, from, span, old) {
     b.pole(side * (w - 0.573), 3.144, z, 0.11, 0.024, 0x666564, 0.89)
     b.pole(side * (w - 0.573), 1.589, z, 0.055, 0.12, chrome, 0.91)
     b.pole(x, 2.225, z, 0.03, 0.444, chrome, 0.98, 0, pi / 2)
-    if (fresh) {
-      b.pole(x, 2.657, z, 0.032, 0.444, chrome, 0.96, 0, pi / 2)
-      b.add('plane', x, 2.287, z, 0.406, 0.712, 1, 0xbbe0ed, 0.39, 0, 'glass')
-    }
   }
 }
 function sidePanels(b, w, side, start, end, old, newest, detail) {
@@ -398,11 +399,11 @@ function sidePanels(b, w, side, start, end, old, newest, detail) {
     x = side * (w - 0.053)
   b.group = 4
   b.box(x, 1.582, z, 0.097, 0.98, len, metal, 0.36, 0, 'mat3')
-  b.box(x, 3.073, z, 0.097, 0.559, len, newest ? 0x21519a : metal, 0.38, 0, newest ? '' : 'mat3')
-  for (let j = 0; j < (old ? 7 : 3); j++) {
+  b.box(x, 3.073, z, 0.097, 0.559, len, metal, 0.38, 0, 'mat3')
+  for (let j = 0; j < (old ? 7 : newest ? 0 : 3); j++) {
     b.box(w * side, 1.227 + j * 0.091, z, 0.032, 0.028, len, chrome, 0.56)
   }
-  if (newest) b.box(w * side, 1.987, z, 0.027, 0.061, len, 0xffb71c, 0.32)
+  if (newest) b.box(w * side, 1.155, z, 0.022, 0.049, len, 0x74777c, 0.52)
   const n = len > 2.7 ? 2 : 1
   for (let i = 0; i < n; i++) {
     const mid = start + (len * (i + 0.5)) / n,
@@ -571,6 +572,7 @@ function doors(b, w, side, z, detail, old) {
     b.group = 3
     for (let i = 0; i < 5; i++) b.box((w - 0.03 * i) * side, 1.177, z, 0.014, 0.011, 1.296, 0xbdbab4, 0.89)
     architrave(b, w, side, z, old)
+    if (b.equipment.model.startsWith('R211')) doorLamps(b, w, side, z)
     b.box((w - 0.139) * side, 3.118, z, 0.054, 0.238, 1.48, 0x7f8383, 0.5)
     b.box((w - 0.143) * side, 3.128, z, 0.065, 0.161, 1.4, 0xffffff, 0.08, 0.28, 'strip')
   }
@@ -628,7 +630,7 @@ export function buildTrain(view, other = null, trail = false, active = 1) {
     newest = spec.model.startsWith('R211')
   const w = width / 2
   for (let car = trail ? 1 : 0; car < (trail || other ? cars : 1); car++) {
-    const detail = !other && (!view.low || car === 0 || car === active)
+    const detail = !other && (!view.low || car === 0 || car === active || spec.gangway)
     b.z = car * length
     b.reverse = false
     b.group = 4
@@ -659,13 +661,27 @@ export function buildTrain(view, other = null, trail = false, active = 1) {
     if (car === 0) {
       nose(b, w, old, newest)
       if (detail) consolePanel(b, old)
-    } else b.box(0, 2.262, 0.104, width - 0.116, 2.23, 0.134, metal, 0.42, 0, 'mat3')
+    } else if (!spec.gangway) b.box(0, 2.262, 0.104, width - 0.116, 2.23, 0.134, metal, 0.42, 0, 'mat3')
     b.group = 3
     b.box(0, 3.234, length * 0.5, 0.592, 0.157, length - 0.169, 0xcacdc8, 0.17)
     if (detail) ceilingTrim(b, w, length, old, newest, car)
-    b.box(0, 1.115, length * 0.5, width, 0.121, length - 0.126, 0x878993, 0.26, 0, 'skin2')
-    b.box(0, 2.261, length - 0.21, width - 0.098, 2.249, 0.142, 0xadb4bb, 0.21, 0, 'skin3')
-    if (detail) {
+    const flecks = newest && !other
+    b.box(
+      0,
+      1.115,
+      length * 0.5,
+      width,
+      0.121,
+      length - 0.126,
+      flecks ? 0xf2effc : 0x878993,
+      flecks ? 0.183 : 0.26,
+      0,
+      flecks ? 'blueFloor' : 'skin2',
+    )
+    const passage = spec.gangway && car < cars - 1
+    if (passage) gangway(b, w, length, car, detail)
+    else b.box(0, 2.261, length - 0.21, width - 0.098, 2.249, 0.142, 0xadb4bb, 0.21, 0, 'skin3')
+    if (detail && !passage) {
       const z = length - 0.29
       b.round(0, 2.14, z, 0.862, 2.016, 0.079, 0x292d31, 0.41)
       b.round(0, 2.14, z - 0.042, 0.773, 1.94, 0.048, 0xdee0e0, 0.44, 0, 'skin3')
@@ -741,7 +757,7 @@ export function buildTrain(view, other = null, trail = false, active = 1) {
       b.box(side * (w + 0.006), 1.721, 0.611, 0.022, 0.257, 0.446, 0xffffff, 0, 0.61, 'flag')
       b.box(side * (w + 0.006), 1.665, 1.272, 0.022, 0.269, 0.269, 0xffffff, 0, 0.37, 'logo')
     }
-    if (detail) {
+    if (detail && (!spec.gangway || car === 0)) {
       b.group = 3
       // A full cab partition belongs in the first car, while the other
       // cars have their gangway bulkhead right at the car end.
@@ -765,7 +781,7 @@ export function buildTrain(view, other = null, trail = false, active = 1) {
   }
   if (other) {
     for (const item of b.items.values()) {
-      if (/^(disc|destination|number[0-9]+)$/.test(item.image))
+      if (/^(disc|terminus|destination|number[0-9]+)$/.test(item.image))
         item.image = 'visitor' + other.slot + item.image
       for (let i = 2; i < item.props.length; i += 4) item.props[i] = 4 + other.slot
     }

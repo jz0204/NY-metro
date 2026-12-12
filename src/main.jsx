@@ -372,7 +372,7 @@ function Browse({
     >
       <span>
         <strong>Scenic rides</strong>
-        <small>Six places to start</small>
+        <small>{journeys.length} places to start</small>
       </span>
       <ChevronRight size={18} />
     </button>

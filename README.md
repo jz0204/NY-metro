@@ -10,6 +10,8 @@ On the map, select a moving train, search for a station, or choose a service in 
 
 For a quick tour, choose **Lines → Scenic rides**. Select a practice run to begin with a window view, a train ready to board or a cab in motion. Each run follows an ordinary route. You can take control, walk and transfer as usual.
 
+Try **Open gangway** to board a five-car R211T on the G at Bedford–Nostrand Avs. Walk forward between cars as the train moves. The sections of the connecting floor and side walls flex on curves. The choice of an open-gangway set is representative. A live G departure can use other equipment. **Stapleton** starts outside an R211S bound for St George on Staten Island Railway.
+
 - **Track detail** zooms in on the selected train. Follow individual cars along the route, see mapped platforms, or select an entrance to inspect its station. Toggle the tracks and entrances layer in **Map layers**.
 - **Entrances & exits** on the station panel shows street access points. Select one to mark it on the map. For a station with multiple entrances, the exit signs in the mezzanines use the street names near each simulated path to the surface. Walk through the fare gates and press **E** to return to the corresponding exit on the map.
 - **Ride** boards at the estimated position of the selected train. The simulator operates it. Choose **Drive** to take over.
@@ -48,6 +50,8 @@ On touchscreens, steer with the left joystick and drag the scene to look around.
 Look down from the driver's seat to toggle any of the eight switches above the horn. They control panel brightness, headlights, the cab light, the wiper, passenger lighting, announcements, ventilation and brake assist. The last three use the same audio and train systems as the rest of the simulation.
 
 On R46, R62 and R68 family trains, a clip holds a paper run card with local arrival and departure times beside the analog speedometer. The two needles on the air gauge show approximate brake pipe and cylinder pressure. Newer cabs have an electronic stop display. Both layouts use a simplified combined controller and indicate the door interlock once the panels finish closing.
+
+On the R211A, R211S and R211T look for the diagonal light clusters, the destination sign above the front door and the route display behind the windshield. From the passenger compartment, green jamb lights mark open doors and turn red while closing. The connectors on the G include solid and pleated side panels depending on the selected car set.
 
 Headphones bring out the differences between riding in a moving car, hearing a train approach on a platform and walking up the stairs. Motor pitch, rail contacts, curve squeal and braking follow the vehicle. The bell, door motion and latch are separate cues. Use the sound button to mute the game or the controls menu to turn off announcements.
 

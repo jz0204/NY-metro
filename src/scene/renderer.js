@@ -1,8 +1,9 @@
 import { islandBoarding } from '../encounters.js'
+import { r211Shapes } from './r211.js'
 import { switchHit, updatePanel, wiperAngle, cabVertex } from '../cab.js'
 import { illumination } from '../sky'
 import { backdrop, landscapes } from './horizon'
-import { carFrame, positionCars, poses, articulatedShader } from './articulation.js'
+import { riderFrame, positionCars, poses, articulatedShader } from './articulation.js'
 import { flatten, packedVertex, motionVertex, motionFragment, Visibility } from './software'
 import { prepareInstances, InstanceVisibility } from './visibility'
 import { sash, weatherseal, crown, tube, seatPan, vaultProfile } from './profiles'
@@ -79,20 +80,20 @@ const vertex = `
     if(slot>0){
       vec4 v=visitors[slot-1];
       direction=v.z;
-      if(p.x*v.w>0.)local+=surface.w*abs(v.w);
+      if(surface.w> -1.5&&p.x*v.w>0.)local+=surface.w*abs(v.w);
       p.x=v.y+v.z*p.x;
       p.z=v.z*local-v.x;
     } else if(surface.z>2.5){
       if(surface.w>1.5){
         animatePanel(p,n,surface.w);
         local=p.z;
-      }else if(p.x*doorSide>0.)local+=surface.w*door;
+      }else if(surface.w> -1.5&&p.x*doorSide>0.)local+=surface.w*door;
       p.z=local-distanceAlong;
     }
 
     vec4 f;
     if(surface.z>2.5){
-      f=carPose(instanceMatrix[3].z,local,slot);
+      f=surface.w< -1.5?jointPose(local,slot):carPose(instanceMatrix[3].z,local,slot);
     }else{
       float s=(1024.-p.z)*.25;
       f=mix(frame(int(s)),frame(int(s)+1),fract(s));
@@ -145,6 +146,7 @@ const geometries = {
   sash: sash(),
   seal: weatherseal(),
   bench: seatPan(false),
+  ...r211Shapes,
   bucket: seatPan(true),
   crown: crown(),
   canopy: foliage(96),
@@ -287,6 +289,8 @@ export class View {
       switchState: { value: new Float32Array(8) },
       wiperSweep: { value: 0 },
       doorSide: { value: 1 },
+      doorOpen: { value: 0 },
+      newCabin: { value: operation.spec.model.startsWith('R211') ? 1 : 0 },
       trainPresent: { value: 1 },
       halfWidth: { value: operation.spec.width / 2 },
       carLength: { value: operation.spec.length },
@@ -395,6 +399,7 @@ export class View {
         skin0: '.026',
         skin1: '.009',
         skin2: '.001',
+        blueFloor: '.00074',
         skin3: '.00022',
         mat0: '.009',
         mat1: '.0028',
@@ -404,7 +409,7 @@ export class View {
       }
       if (bump[image]) defines.BUMP = bump[image]
       if (image === 'skin3' || image === 'mat3') defines.STAINLESS = 1
-      if (image === 'skin2') defines.CAR_FLOOR = 1
+      if (image === 'skin2' || image === 'blueFloor') defines.CAR_FLOOR = 1
       if (image === 'mat1') defines.CERAMIC = 1
       if (image === 'leaves') defines.FOLIAGE = 1
       if (image.startsWith('block')) {
@@ -606,7 +611,7 @@ export class View {
     }
     const span = this.low ? 48 : 124
     const section = Math.floor((d - (seat ? walker.z : 0)) / span)
-    if (this.low && seat && walker.car > 0 && walker.car !== this.detailedCar) {
+    if (this.low && !spec.gangway && seat && walker.car > 0 && walker.car !== this.detailedCar) {
       this.trail.dispose()
       this.detailedCar = walker.car
       this.trail = buildTrain(this, false, true, walker.car)
@@ -655,7 +660,7 @@ export class View {
       positionCars(frames, s.p, spec, centre)
     }
     const [fx, fz, rx, rz] =
-      seat && walker.outside ? survey(s.p, d - z + this.offset) : carFrame(frames, spec, z)
+      seat && walker.outside ? survey(s.p, d - z + this.offset) : riderFrame(frames, spec, z)
     camera.position.set(fx + rx * x, y, fz + rz * x)
     camera.rotation.order = 'YXZ'
     camera.rotation.set(
@@ -683,6 +688,7 @@ export class View {
     } else u.oppositeLamps.value.set(0, 0)
     u.trainPresent.value = s.away ? 0 : 1
     u.doorSide.value = platform.side
+    u.doorOpen.value = s.open ? 1 : 0
     u.platform.value = location.station ? 1 : 0
     this.sky.visible = location.sky
     this.sky.position.copy(camera.position)
@@ -719,10 +725,9 @@ export class View {
       positionCars(frames, s.p, spec, at, reverse, slot)
       unit.visible(true)
     }
-    this.trail.visible(!s.away && !front && (!seat || walker.outside || walker.car > 0))
-    // Interior camera positions never need to draw the first car when
-    // travelling in another compartment.
-    this.train.visible(!s.away && !(seat && !walker.outside && walker.car > 0))
+    this.trail.visible(!s.away && !front && (spec.gangway || !seat || walker.outside || walker.car > 0))
+    // Open gangways give a sightline through all five cars on the G.
+    this.train.visible(!s.away && (spec.gangway || !(seat && !walker.outside && walker.car > 0)))
     if (front) {
       this.dashboard(s)
       this.monitor(s)

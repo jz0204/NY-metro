@@ -89,6 +89,8 @@ export class InstanceVisibility {
     const u = view.uniforms
     const frames = u.carriage.value
     const mirror = u.mirrorSide.value !== 0
+    const reflectedCar = mirror ? view.sim.walker.car * 4 : 0
+    const reach = mirror && view.sim.spec.gangway ? 4 : 0
     for (const mesh of view.scene.children) {
       if (!mesh.visible || !mesh.culling || !mesh.layers.test(camera.layers)) continue
       const { order, records, bounds: b, slot, mobile } = mesh.culling
@@ -101,6 +103,7 @@ export class InstanceVisibility {
       objects: for (let i = 0, idx = 0; i < b.length; i += 6, idx++) {
         const r = b[i + 3],
           y = b[i + 1]
+        if (mirror && mobile && Math.abs(b[i + 4] - reflectedCar) > reach) continue
         if (ortho && r < threshold) continue
         let x = b[i],
           z = b[i + 2]

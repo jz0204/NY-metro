@@ -12,6 +12,7 @@ const surfaces = {
   skin1: ['steel', 1.31, 0.36, 0.69],
   skin0: ['rock', 2.25, 1.14, 0.68],
   skin2: ['slab', 2.91, 0.186, 0.41],
+  blueFloor: ['slab', 2.91, 0.153, 0.38],
 }
 
 export function surfaceScan(view, image, defines) {

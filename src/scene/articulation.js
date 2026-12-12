@@ -25,8 +25,8 @@ export function positionCars(buffer, path, spec, centre, opposite = false, slot 
 
 // Use the mesh's anchor to choose a car, even for hardware protruding
 // beyond the cab end. Each compartment and its rider share the same frame.
-export function carFrame(buffer, spec, z, out = [], opposite = false, slot = Number(opposite)) {
-  const j = Math.max(0, Math.min(spec.cars - 1, Math.floor(z / spec.length)))
+export function carFrame(buffer, spec, z, out = [], opposite = false, slot = Number(opposite), origin = z) {
+  const j = Math.max(0, Math.min(spec.cars - 1, Math.floor(origin / spec.length)))
   const b = 4 * (j + maxCars * slot)
   const along = (opposite ? -1 : 1) * (z - (j + 0.5) * spec.length)
   const rx = buffer[b + 2],
@@ -36,6 +36,25 @@ export function carFrame(buffer, spec, z, out = [], opposite = false, slot = Num
   out[2] = rx
   out[3] = rz
   return out
+}
+
+// The floor and bellows deform across the join, while each coach stays
+// rigid. Blend between the same two poses for a person walking through.
+export const halfJoin = 0.52
+export function riderFrame(buffer, spec, z) {
+  const joint = Math.round(z / spec.length)
+  const middle = joint * spec.length
+  if (!spec.gangway || joint <= 0 || joint >= spec.cars || Math.abs(z - middle) >= halfJoin)
+    return carFrame(buffer, spec, z)
+  const t = (z - middle + halfJoin) / (2 * halfJoin)
+  const f = t * t * (3 - 2 * t)
+  const a = carFrame(buffer, spec, z, [], false, 0, middle - 1)
+  const b = carFrame(buffer, spec, z, [], false, 0, middle + 1)
+  for (let i = 0; i < 4; i++) a[i] += f * (b[i] - a[i])
+  const l = Math.hypot(a[2], a[3])
+  a[2] /= l
+  a[3] /= l
+  return a
 }
 
 export const articulatedShader = `
@@ -56,6 +75,13 @@ export const articulatedShader = `
     float along=(local-(j+.5)*body.x)*direction;
     f.xy+=along*vec2(-f.w,f.z);
     return f;
+  }
+  vec4 jointPose(float local,int slot){
+    float spacing=carLength;
+    if(slot>0)spacing=bodies[slot-1].x;
+    float mid=floor(local/spacing+.5)*spacing;
+    float t=smoothstep(-${halfJoin},${halfJoin},local-mid);
+    return mix(carPose(mid-1.,local,slot),carPose(mid+1.,local,slot),t);
   }
 `
 

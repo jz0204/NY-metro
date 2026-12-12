@@ -56,6 +56,24 @@ export const journeys = [
     bridge: 'arch',
     metres: 65,
   },
+  {
+    id: 'gangway',
+    name: 'Open gangway',
+    line: 'G',
+    direction: 'N',
+    sky: 'local',
+    mode: 'ride',
+    stop: 'G33',
+  },
+  {
+    id: 'stapleton',
+    name: 'Stapleton',
+    line: 'SI',
+    direction: 'N',
+    sky: 'dawn',
+    mode: 'walk',
+    stop: 'S29',
+  },
 ]
 
 export function startJourney(data, item, at) {

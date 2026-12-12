@@ -264,12 +264,14 @@ export function assignCars(inventory, train, spec) {
     R179: 3010,
     R188: 7811,
     R211A: 4060,
+    R211T: 4040,
     R211S: 100,
   }
   let seed = 1
   for (const a of train.id) seed = (Math.imul(seed, 31) + a.charCodeAt(0)) >>> 0
   if (stock.length < spec.cars) {
-    const first = (fallback[spec.model] ?? 7000) + spec.cars * (seed % (spec.model === 'R211S' ? 15 : 5))
+    const pool = spec.model === 'R211T' ? 4 : spec.model === 'R211S' ? 15 : 5
+    const first = (fallback[spec.model] ?? 7000) + spec.cars * (seed % pool)
     return Array.from({ length: spec.cars }, (_, i) => first + i)
   }
   const available = new Set(stock)

@@ -122,6 +122,10 @@ export class Walker {
     this.x = 0.31
     this.z = (car + 1) * spec.length - 1.42
     this.face(-0.053, -0.084)
+    if (spec.gangway && car === 0) {
+      this.z = spec.length - 3.18
+      this.face(PI, -0.182)
+    }
     this.sitting = false
   }
   placeOutside(front = false) {
@@ -222,7 +226,12 @@ export class Walker {
     }
     if (area === 'car') {
       const local = z - this.car * spec.length
-      if (local < (this.car ? 0.61 : 1.92) || local > spec.length - 0.56) return
+      if (spec.gangway) {
+        if (z < 1.92 || z > spec.total - 0.56) return
+        // The passage between two R211T bodies narrows past the seat ends.
+        const gap = Math.abs(z - Math.round(z / spec.length) * spec.length)
+        if (gap < 0.712 && Math.abs(x) > 0.542) return
+      } else if (local < (this.car ? 0.61 : 1.92) || local > spec.length - 0.56) return
       if (Math.hypot(x, doorZ) < 0.22 && spec.doors <= 4) return
       const seat = doorZ > 0.448
       const crossRow =

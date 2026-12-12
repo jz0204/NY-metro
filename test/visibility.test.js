@@ -26,7 +26,7 @@ function example(group, points, spec) {
     mirrorSide: { value: 0 },
     visitors: { value: [new T.Vector4(0, 4, -1, 0)] },
   }
-  const view = { scene, uniforms }
+  const view = { scene, uniforms, sim: { spec, walker: { car: 0 } } }
   const visibility = new InstanceVisibility()
   function draw() {
     visibility.select(view, camera, 720)

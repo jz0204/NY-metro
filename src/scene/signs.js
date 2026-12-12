@@ -1,4 +1,6 @@
 import { stationStyle } from './architecture'
+import { blueFloor, doorwayLabels } from './r211.js'
+import { RepeatWrapping } from 'three'
 import { color, bullet, ink, mph, vintage } from '../network'
 import { stationDisplay } from '../connections'
 import { switches, brakeReadout, doorReadout } from '../cab.js'
@@ -84,7 +86,28 @@ export function routeSigns(view, p, spec, numbers, prefix = '') {
   paint('disc', 256, 256, (c) => {
     fill(c, 0, 0, 256, 256, '#13171b')
     badge(c, p.line, 128, 128, 124)
+    if (spec.model.startsWith('R211')) {
+      for (let y = 0; y < 256; y += 5) fill(c, 0, y, 256, 0.81, '#171819')
+      for (let x = 0; x < 256; x += 5) fill(c, x, 0, 0.8, 256, '#18191a')
+    }
   })
+  if (spec.model.startsWith('R211'))
+    paint('terminus', 768, 202, (c) => {
+      fill(c, 0, 0, 768, 202, '#0c0e10')
+      const dest = p.dest.toUpperCase().split(/[–-]/)
+      if (dest.length === 1 && dest[0].length > 10) {
+        const title = dest[0]
+        const split = title.indexOf(' ', Math.max(0, title.length / 2 - 4))
+        if (split > 0) dest.splice(0, 1, title.slice(0, split), title.slice(split + 1))
+      }
+      if (dest.length === 1) text(c, dest[0], 384, 102, 118, '#fffdeb', 'center', 720, 'monospace')
+      else {
+        text(c, dest[0], 384, 55, 92, '#fffdeb', 'center', 718, 'monospace')
+        text(c, dest.slice(1).join('–'), 384, 151, 92, '#fffdeb', 'center', 718, 'monospace')
+      }
+      for (let y = 0; y < 202; y += 7) fill(c, 0, y, 768, 1.8, '#17191b')
+      for (let x = 0; x < 768; x += 7) fill(c, x, 0, 1.5, 202, '#18191b')
+    })
   paint('destination', 1024, 128, (c) => {
     fill(c, 0, 0, 1024, 128, '#090b0c')
     if (/^R(62|68)/.test(spec.model)) {
@@ -110,6 +133,12 @@ export function routeSigns(view, p, spec, numbers, prefix = '') {
 export function trainSigns(view) {
   const { p, spec } = view.sim
   routeSigns(view, p, spec, view.numbers)
+  if (spec.model.startsWith('R211')) {
+    view.paint('blueFloor', 1024, 1024, blueFloor)
+    const floor = view.images.get('blueFloor')
+    floor.wrapS = floor.wrapT = RepeatWrapping
+    doorwayLabels(view.paint.bind(view))
+  }
   view.paint('flag', 300, 160, (c) => {
     fill(c, 0, 0, 300, 160, '#fff')
     for (let i = 0; i < 13; i += 2) fill(c, 0, (i * 160) / 13, 300, 160 / 13, '#c92731')

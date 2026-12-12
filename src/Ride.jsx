@@ -192,7 +192,9 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
         : 'Stairs'
       : walker.outside
         ? 'Platform'
-        : 'Car ' + (walker.car + 1) + ' of ' + s.spec.cars
+        : s.spec.gangway && Math.abs(walker.z - Math.round(walker.z / s.spec.length) * s.spec.length) < 0.52
+          ? 'Gangway'
+          : 'Car ' + (walker.car + 1) + ' of ' + s.spec.cars
   const repaint = () => refresh((x) => x + 1)
   const action = (fn) => () => {
     fn()

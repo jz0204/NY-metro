@@ -21,6 +21,7 @@ export const shading = `
   uniform vec2 oppositeLamps;
   uniform sampler2D image;
   uniform float mirrorSide,interiorGlass,door,trainPresent;
+  uniform float newCabin,doorOpen;
   #ifdef GLASS
     uniform sampler2D leftGlass,rightGlass;
   #endif
@@ -193,7 +194,12 @@ export const shading = `
         if(onShell(g,N)){
           vec3 stationImage=stationProbe(N,.11+grain*.69);
           env=mix(env,stationImage*vec3(.78,.951,1.06),.84)+vec3(.011,.021,.038);
-          alpha=clamp(.218+.409*fres+.061*grain,.16,.68);
+          if(abs(N.z)>.71){
+            // The dark windscreen backing keeps front route displays
+            // legible even where they face the bright end of a station.
+            env*=.61;
+            alpha=clamp(.148+.33*fres+.041*grain,.14,.59);
+          }else alpha=clamp(.218+.409*fres+.061*grain,.16,.68);
         }
       #endif
       gl_FragColor=vec4(env,alpha);
@@ -229,6 +235,11 @@ export const shading = `
       lighting*=.925+.075*cos(6.283185*8.*(along/carLength-.0625));
       lighting*=1.-.63*seatShade*(1.-smoothstep(1.14,1.55,y));
       lighting+=sideLight*vec3(.072,.112,.13)*station;
+      if(newCabin>.5 && x*doorSide>0. && door>.01){
+        float pool=band(toDoor-.692,.36)*band(abs(x)-halfWidth+.169,.69);
+        float spill=band(y-2.388,1.027)+.48*band(y-3.022,.211);
+        lighting+=mix(vec3(.84,.063,.019),vec3(.011,.766,.241),doorOpen)*pool*spill;
+      }
       lighting*=1.-.32*band(abs(x)-halfWidth+.132,.15)*band(y-2.13,.23);
       lighting*=1.-.28*band(abs(x)-halfWidth+.14,.22)*band(y-3.15,.25);
       lighting*=1.-.29*band(along-carLength+.36,.59)-.22*band(along-1.53,.46);
@@ -364,7 +375,10 @@ export const shading = `
       rgb+=smoothstep(.66,.931,paint.r)*vec3(.74,.411,.136)*(.32+.51*skyMix.z);
       rgb+=skyMix.z*roomLights(coord,paint,texUV);
     #endif
-    if(glow< -2.5 && inside){
+    if(glow< -10.5 && inside){
+      vec3 led=mix(vec3(1.,.071,.012),vec3(.035,1.,.325),doorOpen);
+      rgb=door>.016 && x*doorSide>0.?led*(2.8+.56*door):vec3(.103,.116,.115);
+    }else if(glow< -2.5 && inside){
       rgb=base*(.042+2.24*switchState[clamp(int(-glow)-3,0,7)]);
     }else if(glow< -1.5&&car){
       float progress=door,side=x*doorSide;
