@@ -356,5 +356,7 @@ The derived database in `survey.gz` uses © [OpenStreetMap contributors](https:/
 
 This gzip-compressed JSON file contains named track centerlines, platform outlines, station complex groupings and entrance points in the same projection as the basemap. Entrance records list coordinates, facility type, associated stop IDs and access bits (1 for entry, 2 for exit). Corrections are indexed by OSM relation. Each contains a list of distances and track indexes, followed by vertex indexes and lateral adjustments in hundredths of a map unit. A negative track index indicates no match. Fleet entries pack the car number in the high bits and an A-car flag in the low bit. See `scripts/infrastructure.py` for the conversion.
 
+`scripts/access.py` adds the nearest road names to each entrance where possible. These labels are approximate. The `stations` table associates a reported opening year and level with each matched stop ID. The `levels` and `stairs` tables index the OSM platform way, using the same map coordinates for landing points with a flag for escalators. Only stairways with a corresponding platform level and landing within two metres of the polygon are retained. The simulated geometry groups nearby landings and snaps them to the structural grid. It uses neighboring street access for approximate placement where the platform connection is unknown.
+
 
 The station announcements use synthetic speech rendered with Kokoro-82M (Apache-2.0) and blended voices. No MTA audio recordings are included. Model information at https://huggingface.co/hexgrad/Kokoro-82M

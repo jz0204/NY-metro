@@ -245,7 +245,7 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
   }
   const cross = () => {
     if (walker.atExit) {
-      leave(s.p.stops[s.stationIndex])
+      leave(s.p.stops[s.stationIndex], walker.hall.exit)
       return
     }
     if (s.visit) {

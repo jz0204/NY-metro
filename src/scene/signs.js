@@ -359,7 +359,7 @@ export function refreshBoards(view) {
 
 // Platform wayfinding is laid out from station metadata, including transfers
 // between the different lines of a complex.
-export function wayfinding(view, id) {
+export function wayfinding(view, id, street) {
   const p = view.sim.p,
     info = view.data.stationInfo?.[id]
   const near = info?.[p.direction === 'N' ? 3 : 4]
@@ -458,12 +458,17 @@ export function wayfinding(view, id) {
     fill(c, 0, h - 47, w, 47, '#14181c')
     text(c, 'New York City', 21, h - 22, 25)
   })
-  const exit = view.paint('exitGate', 1024, 256, (c, w, h) => {
+  const exit = view.paint('exitGate' + (street ?? ''), 1024, 256, (c, w, h) => {
     fill(c, 0, 0, w, h, '#121314')
     fill(c, 0, 13, w, 6, '#eee')
     fill(c, 0, 19, 350, h, '#cc241d')
     text(c, 'Exit', 50, 148, 135)
-    text(c, '↑  Street', 419, 146, 114)
+    const [first, second] = (street || 'Street').split(' & ')
+    text(c, '↑', 392, 143, 110)
+    if (second) {
+      text(c, first, 512, 85, 80, 'white', 'left', w - 538)
+      text(c, second, 512, 185, 77, 'white', 'left', w - 538)
+    } else text(c, first, 512, 144, 102, 'white', 'left', w - 538)
   })
   const fare = view.paint('fare', 480, 968, (c, w, h) => {
     fill(c, 0, 0, w, h, '#26343b')

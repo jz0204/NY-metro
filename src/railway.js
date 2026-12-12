@@ -113,7 +113,8 @@ export function platformAt(p, i, spec) {
   const pad = Math.min(34, Math.max(12, (length - spec.total) * 0.5))
   const measured = corridorAt(p, p.dist[i])
   const island = !!measured?.[2].some((x) => x * side > width + 1.8 && x * side < width + 5.25)
-  return { side, width, edge, island, id, pad, rear: pad + spec.total, length, marker: p.dist[i] }
+  const halls = p.rail?.halls?.[i]
+  return { side, width, edge, island, id, pad, rear: pad + spec.total, length, marker: p.dist[i], halls }
 }
 export function corridorAt(p, d) {
   const a = p.rail?.profile

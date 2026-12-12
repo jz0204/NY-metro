@@ -1,4 +1,4 @@
-import { corridorAt, trackSection } from './railway.js'
+import { corridorAt, trackSection, trackReference } from './railway.js'
 
 // Real-time stop calls sometimes describe a service not present in the base
 // timetable, for example an F diverted over the Crosstown Line. Reuse the
@@ -60,6 +60,12 @@ function extend(out, p, i, j) {
     }
     const first = trackSection(p, offset)
     if (first) guide.push([distance, { ...first, at: distance }])
+    const refs = out.rail.references
+    const track = trackReference(p, offset)
+    if (track !== refs.at(-1)?.[1]) refs.push([distance, track])
+    for (const [at, name] of p.rail.references ?? []) {
+      if (at > offset && at < offset + length) refs.push([distance + at - offset, name])
+    }
     for (const [at, section] of p.rail.guide) {
       if (at <= offset || at >= offset + length) continue
       const d = distance + at - offset
@@ -111,7 +117,7 @@ export function byCalls(data, line, dir, station, forecasts, base, index, skippe
     dist: [],
     raised: [],
     typical: [],
-    rail: origin.rail ? { platforms: [], profile: [], guide: [] } : null,
+    rail: origin.rail ? { platforms: [], profile: [], guide: [], references: [] } : null,
   }
   mark(p, origin, start, 0)
   let time = 0
@@ -127,6 +133,7 @@ export function byCalls(data, line, dir, station, forecasts, base, index, skippe
     mark(p, next, j, time)
   }
   // Bounded history lets consecutive feed polls share geometry.
+  data.attachAccess?.(p)
   if (cache.size > 120) cache.delete(cache.keys().next().value)
   const value = { p, idx: from }
   cache.set(key, value)

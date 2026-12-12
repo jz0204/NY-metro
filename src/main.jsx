@@ -260,6 +260,61 @@ function TrafficRow({ train, time, onClick, when }) {
   )
 }
 
+function Access({ data, id, selected, station }) {
+  const [expanded, expand] = useState(!!selected)
+  const chosen = useRef(null)
+  useEffect(() => {
+    if (selected) expand(true)
+  }, [selected])
+  useEffect(() => {
+    if (!expanded || !selected || !chosen.current) return
+    const row = chosen.current,
+      list = row.parentElement
+    list.scrollTop = Math.max(0, row.offsetTop - list.offsetTop - (list.clientHeight - row.clientHeight) / 2)
+  }, [selected, expanded])
+  const exits = data.survey?.byStation?.[id] ?? []
+  const [year] = data.survey?.stations?.[id] ?? []
+  const info = data.stationInfo?.[id]
+  const subtitle = [info?.[0], data.stops[id][3], year && 'Opened ' + year].filter(Boolean)
+  return (
+    <>
+      <div className="stationInfo">{subtitle.join(' · ')}</div>
+      {exits.length > 0 && (
+        <div className="access">
+          <button className="accessTitle" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+            <MapPin size={16} /> Entrances & exits <span>{exits.length}</span>
+            {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
+          {expanded && (
+            <div className="accessList">
+              <div className="nearestRoad">Nearby streets · select to locate on map</div>
+              {exits.map((exit, i) => (
+                <button
+                  className="row"
+                  ref={exit === selected ? chosen : null}
+                  aria-pressed={exit === selected}
+                  key={i}
+                  onClick={() => station(id, exit)}
+                >
+                  <span className="exitIndex">{String(i + 1).padStart(2, '0')}</span>
+                  <div>
+                    <strong>{exit[5] || title(data.stops[id][0])}</strong>
+                    <small>
+                      {exit[2].replace(' - ', ' · ')}
+                      {exit[4] === 1 ? ' · Entry only' : exit[4] === 2 ? ' · Exit only' : ''}
+                    </small>
+                  </div>
+                  <LocateFixed size={16} />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
 function Browse({ data, page, time, q, trainList, filter, select, station, focusLine, enter, close }) {
   const { type, id } = page
   const normalize = (s) => s.toLowerCase().replace(/[-– ]+/g, ' ')
@@ -294,7 +349,7 @@ function Browse({ data, page, time, q, trainList, filter, select, station, focus
   const trainBtns = (items) =>
     items.map((t) => <TrafficRow key={t.id} train={t} time={time} onClick={() => select(t)} />)
   return (
-    <section className="panel browse">
+    <section className={'panel browse' + (type === 'station' ? ' stationBrowse' : '')}>
       <div className="paneltitle">
         {type === 'station' ? (
           <>
@@ -326,6 +381,7 @@ function Browse({ data, page, time, q, trainList, filter, select, station, focus
                   </button>
                 ))}
             </div>
+            <Access key={id} data={data} id={id} selected={page.exit} station={station} />
             <button className="walkStation" onClick={() => enter('walk', id, arrivals[0]?.[0])}>
               <Footprints size={18} /> Walk the platform <ChevronRight size={16} />
             </button>
@@ -450,7 +506,7 @@ function App({ data }) {
   const train = tab === 'map' || tab === 'search' ? selected || initial(trains) : null
   const events = useRef({})
   events.current = {
-    pick: (item) => (typeof item === 'string' ? station(item) : select(item, false)),
+    pick: (item, exit) => (typeof item === 'string' ? station(item, exit) : select(item, false)),
     dismiss: () => {
       pop('')
       if (tab === 'search') close()
@@ -514,7 +570,7 @@ function App({ data }) {
       canvas.current,
       data,
       {
-        pick: (item) => events.current.pick(item),
+        pick: (item, exit) => events.current.pick(item, exit),
         dismiss: () => events.current.dismiss(),
         scale: (m, w) => setScale([m, w]),
       },
@@ -526,7 +582,7 @@ function App({ data }) {
     }
   }, [!!session])
   useEffect(() => {
-    map.current?.update({ train, trains, layers, filter })
+    map.current?.update({ train, trains, layers, filter, exit: page.exit })
   })
   useEffect(() => {
     const key = (e) => {
@@ -543,10 +599,10 @@ function App({ data }) {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
-  function switchPage(type, id) {
+  function switchPage(type, id, exit) {
     touched.current = true
     pop('')
-    setPage({ type, id })
+    setPage({ type, id, exit })
     if (type !== 'search') {
       query('')
       search.current?.blur()
@@ -562,8 +618,12 @@ function App({ data }) {
     if (filter && (filter.exact ? t.p.line : family(t.p.line)) !== filter.line) setFilter(null)
     if (center) map.current.focus(...point(t.p, stateAt(t, now()).d).slice(0, 2))
   }
-  function station(id) {
-    switchPage('station', id)
+  function station(id, exit) {
+    switchPage('station', id, exit)
+    if (exit) {
+      setLayers((l) => ({ ...l, tracks: true, stations: true }))
+      return
+    }
     map.current.focus(...data.stops[id].slice(1, 3), Math.max(0.29, map.current.view.k))
   }
   function focusLine(line, id, exact = true) {
@@ -629,10 +689,11 @@ function App({ data }) {
         <Ride
           key={session.at}
           {...{ data, session, metric, volumeBtn, trafficState, time, enter }}
-          leave={(stationId) => {
+          leave={(stationId, exit) => {
             if (typeof stationId === 'string' && data.stops[stationId]) {
               setFilter(null)
-              switchPage('station', stationId)
+              switchPage('station', stationId, exit)
+              if (exit) setLayers((l) => ({ ...l, tracks: true, stations: true }))
               viewport.current.k = Math.max(1.6, viewport.current.k || 0)
               const [_, x, y] = data.stops[stationId]
               Object.assign(viewport.current, { x, y })

@@ -1086,3 +1086,69 @@ h4 {
   min-width: 116px;
   cursor: pointer;
 }
+
+.stationInfo,
+.nearestRoad {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--soft);
+  margin: 10px 0 12px;
+}
+.access {
+  border-top: 1px solid #ffffff12;
+}
+.accessTitle {
+  width: 100%;
+  gap: 8px;
+  justify-content: flex-start;
+  font-size: 14px;
+  padding: 12px 0;
+  font-weight: 560;
+  color: #e2e8ef;
+}
+.accessTitle > span,
+.exitIndex {
+  color: var(--soft);
+  font:
+    500 11px 'IBM Plex Mono',
+    monospace;
+}
+.accessTitle > svg:last-child {
+  margin-left: auto;
+}
+.accessTitle:hover,
+.access .row[aria-pressed='true'] > *,
+.access .row[aria-pressed='true'] > svg {
+  color: var(--gold);
+}
+.nearestRoad {
+  margin: 0 0 6px;
+}
+.access .row {
+  padding: 9px 0;
+}
+.access .row strong {
+  font-size: 13px;
+}
+.accessList {
+  max-height: min(237px, 28dvh);
+  overflow-y: auto;
+  margin-bottom: 12px;
+  scrollbar-width: thin;
+}
+
+@media (max-width: 700px) {
+  .left:has(.stationBrowse) {
+    justify-content: space-between;
+  }
+  .stationBrowse {
+    max-height: min(47dvh, 365px);
+    width: 100%;
+  }
+  .stationBrowse .paneltitle {
+    padding-block: 9px;
+  }
+  .accessList {
+    max-height: min(23dvh, 152px);
+  }
+}

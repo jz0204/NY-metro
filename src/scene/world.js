@@ -177,9 +177,8 @@ function guard(b, x, z, w, h, depth = 0.052) {
   for (let k = 0; k < 3; k++) b.box(x, h - 0.32 * k, z, w, 0.044, depth, 0xb6b3a4, 0.88)
   for (let k = -1; k <= 1; k++) b.pole(x + (w - 0.04) * 0.5 * k, h - 0.48, z, 0.069, 1.02, 0xb5b5af, 0.8)
 }
-function stairs(b, loc, signs) {
+function stairs(b, loc, signs, r) {
   const { edge, side, marker, width } = loc.platform
-  const r = concourse(loc.platform, loc.down)
   const x = edge + r.center,
     f = 1.102,
     top = f + r.height,
@@ -272,7 +271,7 @@ function platform(b, i, location, near) {
     { platform: pl, z, sky } = location
   const id = sim.p.stops[location.i]
   const { edge, width, side, island } = pl
-  const hall = concourse(pl, location.down),
+  const hall = concourse(pl, location.down, z),
     zone = hallSection(hall, z),
     stair = zone && z < hall.end
   const wall = edge + width,
@@ -480,7 +479,7 @@ function city(b, i, location) {
       )
     : location.hi + 2.25
   const pl = location.platform
-  const stair = location.station && location.down ? concourse(pl, true) : null
+  const stair = location.station && location.down ? concourse(pl, true, location.z) : null
   const opening = stair && location.z > stair.start && location.z < stair.end
   const covered = stair && hallSection(stair, location.z)
   const deck = (a, z) => {
@@ -537,15 +536,17 @@ export function buildWorld(view, origin) {
     if (location.sky) city(b, i, location)
     if (location.station) {
       platform(b, i, location, near)
-      if (Math.abs(location.z - 30) < 48) halls.set(location.i, location)
+      const hall = concourse(location.platform, location.down, location.z)
+      if (Math.abs(location.z - hall.start - 10) < 35)
+        halls.set(location.i + '/' + hall.start, [location, hall])
     } else if (!location.sky) tunnel(b, i, location, near)
     if (s > view.sim.p.dist.at(-1) + 10 && s <= view.sim.p.dist.at(-1) + 14)
       b.box(0, 0.62, 0, 2, 1.18, 1, 0x9c4832, 0.3)
   }
-  for (const loc of halls.values()) {
+  for (const [loc, hall] of halls.values()) {
     b.group = loc.sky ? 2 : 1
     b.side = loc.platform.side
-    stairs(b, loc, wayfinding(view, view.sim.p.stops[loc.i]))
+    stairs(b, loc, wayfinding(view, view.sim.p.stops[loc.i], hall.exit?.[5]), hall)
     b.side = 1
   }
   if (

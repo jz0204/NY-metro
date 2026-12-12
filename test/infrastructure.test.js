@@ -173,3 +173,38 @@ test('Paired units end in cab cars and match the car grouping for each service',
     }
   }
 })
+
+test('Street labels and station metadata remain tied to their station complex', () => {
+  assert.ok(survey.entrances.filter((e) => e[5]).length >= 2100)
+  assert.ok(survey.byStation['723'].some((e) => e[5].includes('E 42 St') && e[5].includes('Lexington Av')))
+  assert.deepEqual(survey.stations['723'], [1915, '-4'])
+  assert.equal(survey.levels['903249947'], '-4')
+  assert.ok(Object.keys(survey.stairs).length >= 70)
+})
+
+test('Hall entrances line up with ceiling openings, fit each platform and lead to an exit', async () => {
+  const { platformAt } = await import('../src/railway.js')
+  const { concourse } = await import('../src/walk.js')
+  let matched = 0,
+    multiple = 0
+  for (const r of data.patterns) {
+    for (const [i, id] of r.stops.entries()) {
+      const pl = platformAt(r, i, vehicleSpec(r.line))
+      const halls = pl.halls
+      assert.ok(halls.length > 0)
+      if (halls.length > 1) multiple++
+      for (const [j, h] of halls.entries()) {
+        if (h.surveyed) matched++
+        assert.ok(h.start > -pl.pad + 4 && h.back < pl.rear - 4)
+        assert.ok(Math.abs((pl.marker - h.start - 2) / 4 - Math.round((pl.marker - h.start - 2) / 4)) < 1e-8)
+        assert.ok(h.center - h.half > 1.32 && h.center + h.half < pl.width - 0.3)
+        if (j > 0) assert.ok(h.start > halls[j - 1].back + 9)
+        for (const z of [h.start - 1, h.end, h.back]) {
+          assert.equal(concourse(pl, r.raised[i], z), h)
+        }
+        if (h.exit) assert.ok(h.exit[3].includes(id) && h.exit[4] & 2)
+      }
+    }
+  }
+  assert.ok(matched > 700 && multiple > 1000)
+})

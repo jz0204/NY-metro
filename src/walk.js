@@ -8,9 +8,9 @@ export { doorPositions }
 
 // Shared by the mesh builder and collision controller. Station-local z is
 // measured back from the front stopping marker, u away from the platform edge.
-export function concourse(platform, elevated) {
+export function makeHall(platform, elevated, target = 24) {
   const { marker, width } = platform
-  const start = marker - 4 * Math.round((marker - 26) / 4) - 2
+  const start = marker - 4 * Math.round((marker - target - 2) / 4) - 2
   const center = Math.min(width - 1.33, Math.max(2.51, width * 0.6))
   const half = 0.99
   return {
@@ -24,6 +24,14 @@ export function concourse(platform, elevated) {
     left: Math.max(0.38, center - 2.49),
     right: Math.min(width - 0.13, center + 2.49),
   }
+}
+
+// The midpoint of each landing's full usable interval determines which
+// stairway owns the player. A change of owner can only occur on flat ground.
+export function concourse(platform, elevated, z = 0) {
+  const halls = platform.halls
+  if (!halls?.length) return makeHall(platform, elevated)
+  return halls.reduce((a, b) => (Math.abs(z - a.start - 9.9) <= Math.abs(z - b.start - 9.9) ? a : b))
 }
 
 export const hallSection = (hall, z) => z > hall.start && z < hall.back
@@ -49,7 +57,7 @@ export class Walker {
   }
   get hall() {
     const t = this.train
-    return concourse(this.platform, t.p.raised?.[t.stationIndex])
+    return concourse(this.platform, t.p.raised?.[t.stationIndex], this.localZ)
   }
   get localZ() {
     return this.z - this.train.d + this.platform.marker

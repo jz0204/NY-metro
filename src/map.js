@@ -217,8 +217,9 @@ export class MetroMap {
       if (!prev) {
         const hit = this.hit(x, y)
         el.style.cursor = hit ? 'pointer' : 'grab'
-        if (this.over !== hit) {
-          this.over = hit
+        if (this.over !== hit?.item || this.overExit !== hit?.exit) {
+          this.over = hit?.item
+          this.overExit = hit?.exit
           this.dirty = true
         }
         return
@@ -241,14 +242,15 @@ export class MetroMap {
       this.touch.delete(e.pointerId)
       el.style.cursor = 'grab'
       if (!this.drag) {
-        const item = this.hit(e.offsetX, e.offsetY)
-        if (item) this.events.pick(item)
+        const hit = this.hit(e.offsetX, e.offsetY)
+        if (hit) this.events.pick(hit.item, hit.exit)
         else this.events.dismiss()
       }
     })
     on('pointercancel', (e) => this.touch.delete(e.pointerId))
     on('pointerleave', () => {
       this.over = null
+      this.overExit = undefined
       this.dirty = true
     })
     this.resize = new ResizeObserver(() => {
@@ -259,6 +261,7 @@ export class MetroMap {
         c.height = this.h * this.dpr
       }
       if (!this.view.k) this.home()
+      if (this.pendingExit) this.locateExit(this.pendingExit)
       this.dirty = true
     })
     this.resize.observe(el)
@@ -294,6 +297,11 @@ export class MetroMap {
   update(opts) {
     const prev = this.opts
     this.opts = opts
+    if (prev?.exit !== opts.exit) {
+      this.dirty = true
+      if (opts.exit) this.locateExit(opts.exit)
+      else this.pendingExit = null
+    }
     if (
       prev?.train?.p !== opts.train?.p ||
       prev?.filter !== opts.filter ||
@@ -301,6 +309,15 @@ export class MetroMap {
       prev?.trains !== opts.trains
     )
       this.dirty = true
+  }
+  locateExit(exit) {
+    if (!this.w) {
+      this.pendingExit = exit
+      return
+    }
+    this.pendingExit = null
+    this.follow = false
+    this.focus(exit[0], exit[1], Math.max(6.25, this.view.k || 0))
   }
   position(train, time = now()) {
     const run = this.opts.simulation
@@ -363,7 +380,7 @@ export class MetroMap {
     for (const m of this.hits || []) {
       const d = Math.hypot(m.x - x, m.y - y)
       if (d < m.r && d < dist) {
-        best = m.item
+        best = m
         dist = d
       }
     }
@@ -658,22 +675,24 @@ export class MetroMap {
       this.hits.unshift({ x, y, r: 12, item: run.p.stops[run.stationIndex], description: 'You are here' })
     }
     this.hits.push(...this.stationHits)
-    const hover = this.hits.find((h) => h.item === this.over)
+    const hover =
+      this.hits.find((h) => h.item === this.over && h.exit === this.overExit) ??
+      (this.opts.exit && this.stationHits.find((h) => h.exit === this.opts.exit))
     if (hover) {
       const s =
         typeof hover.item === 'string'
           ? (hover.description ?? this.data.stops[hover.item][0])
           : bullet(hover.item.p.line) + '  →  ' + hover.item.p.dest
       c.font = '600 13px Inter'
-      const width = c.measureText(s).width + 24,
+      const width = Math.min(w - 14, c.measureText(s).width + 24),
         x = clamp(hover.x, width / 2 + 6, w - width / 2 - 6),
-        y = hover.y - 40
+        y = hover.y < 60 ? hover.y + 40 : hover.y - 40
       c.beginPath()
       c.roundRect(x - width / 2, y - 16, width, 32, 8)
       c.fillStyle = '#080d13'
       c.fill()
       c.fillStyle = 'white'
-      c.fillText(s, x, y + 1)
+      c.fillText(s, x, y + 1, width - 24)
     }
   }
 }

@@ -1,5 +1,52 @@
 import { point, color, clamp } from './network.js'
 import { vehicleSpec } from './operation.js'
+import { platformAt } from './railway.js'
+import { makeHall } from './walk.js'
+
+// Station geometry is local to the stopping marker. Match the direction
+// of the actual train at the stop, including the reversed return route.
+function stationHalls(p, i, spec, survey) {
+  const platform = platformAt(p, i, spec)
+  const [x, y, a] = point(p, p.dist[i])
+  const dx = Math.cos(a),
+    dy = Math.sin(a)
+  const back = ([u, v]) => spec.total / 2 - 1.81 * ((u - x) * dx + (v - y) * dy)
+  const outside = ([u, v]) => 1.81 * ((v - y) * dx - (u - x) * dy) * platform.side
+  const exits = (survey.byStation[p.stops[i]] ?? []).filter((e) => e[4] & 2)
+  const distance = (e, z) => Math.hypot(back(e) - z, outside(e) - platform.edge - platform.width * 0.5)
+  const halls = []
+  function add(target, surveyed) {
+    const z = clamp(target, 6, platform.rear - 27)
+    const hall = makeHall(platform, p.raised[i], z)
+    if (halls.some((h) => Math.abs(h.start - hall.start) < 31.99)) return
+    const anchor = hall.start + 17.8
+    hall.exit = exits.reduce(
+      (best, e) => (!best || distance(e, anchor) < distance(best, anchor) ? e : best),
+      null,
+    )
+    hall.surveyed = surveyed
+    halls.push(hall)
+  }
+  const stairs = survey.stairs?.[platform.id] ?? []
+  for (const landing of stairs) {
+    const target = back(landing)
+    if (target > -platform.pad && target < platform.rear) add(target, true)
+    if (halls.length === 3) break
+  }
+  // Underground links are often unmapped. Orient an approximate hall toward
+  // nearby street access, keeping room for both the stairs and fare gates.
+  if (!halls.length) {
+    const candidates = exits
+      .filter((e) => Math.abs(outside(e)) < 55 && back(e) > -50 && back(e) < platform.rear + 50)
+      .sort((a, b) => distance(a, 42) - distance(b, 42))
+    for (const e of candidates) {
+      add(back(e) - 17.8, false)
+      if (halls.length === 2) break
+    }
+  }
+  if (!halls.length) add(24, false)
+  return halls.sort((a, b) => a.start - b.start)
+}
 
 export function connectInfrastructure(data) {
   const survey = data.survey
@@ -13,6 +60,12 @@ export function connectInfrastructure(data) {
   for (const exit of survey.entrances) {
     for (const id of exit[3]) (nearby[id] ??= []).push(exit)
   }
+  data.attachAccess = (p) => {
+    if (!p.rail) return
+    const spec = vehicleSpec(p.line)
+    p.rail.halls = p.stops.map((_, i) => stationHalls(p, i, spec, survey))
+  }
+  data.patterns.forEach(data.attachAccess)
 }
 
 function path(c, points) {
@@ -61,7 +114,10 @@ export class TrackMap {
     const used = []
     const size = clamp(6.5 + 0.777 * k, 7.5, 12)
     c.save()
-    for (const [xx, yy, kind, ids, access] of this.entrances) {
+    const selected = map.opts.exit
+    const exits = selected ? [selected, ...this.entrances.filter((e) => e !== selected)] : this.entrances
+    for (const exit of exits) {
+      const [xx, yy, kind, ids, access, street] = exit
       const [x, y] = map.pos(xx, yy)
       if (x < -14 || y < -14 || x > map.w + 14 || y > map.h + 14) continue
       if (used.some(([a, b]) => Math.hypot(x - a, y - b) < size * 2)) continue
@@ -73,12 +129,26 @@ export class TrackMap {
         y,
         r: size + 5,
         item: target,
-        description: kind + ' · ' + map.data.stops[target][0],
+        exit,
+        description:
+          (street || map.data.stops[target][0]) +
+          ' · ' +
+          kind +
+          (access === 1 ? ' · Entry only' : access === 2 ? ' · Exit only' : ''),
       })
       used.push([x, y])
       c.save()
       c.translate(x, y)
       c.scale(size / 10, size / 10)
+      if (exit === selected) {
+        c.fillStyle = '#ffce3244'
+        c.strokeStyle = '#ffce32'
+        c.lineWidth = 2
+        c.beginPath()
+        c.arc(0, 0, 17, 0, 2 * Math.PI)
+        c.fill()
+        c.stroke()
+      }
       c.fillStyle = access === 1 ? '#19483e' : '#10232d'
       c.strokeStyle = access === 2 ? '#f5a878' : '#84f2c7'
       c.lineWidth = 1.35
