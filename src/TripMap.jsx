@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, LocateFixed, Plus, Minus, X, Radio, MapPin } from 'lucide-react'
 import { Badge, IconButton, number } from './main'
-import { MetroMap } from './map'
+import { MetroMap, footPosition } from './map'
 import { title, point, stateAt } from './network'
 import { arrivalsAt, nextForecast } from './tracking'
 
@@ -22,7 +22,7 @@ export default function TripMap({ data, s, trafficState, time, close, enter }) {
     m.lastFollow = -1000
   }
   useEffect(() => {
-    const [x, y] = point(s.p, s.d)
+    const [x, y] = footPosition(s) ?? point(s.p, s.d)
     const m = (map.current = new MetroMap(
       surface.current,
       data,
@@ -56,13 +56,14 @@ export default function TripMap({ data, s, trafficState, time, close, enter }) {
     map.current.update({ train: s.train, trains, layers, filter: null, simulation: s })
   }, [s, trains])
   const selected = detail && trains.find((t) => t.id === detail)
-  const here = station || s.p.stops[s.i]
+  const here = station || s.p.stops[s.stationIndex]
   const name = title(data.stops[here][0])
   const arrivals = station
     ? arrivalsAt(trains, station, time)
         .filter(([t]) => t.id !== s.train.id)
         .slice(0, 3)
     : []
+  const onFoot = s.walker.outside
   const label = fresh.length === 8 ? 'Live' : fresh.length ? 'Mixed' : 'Schedule'
   const zoom = (n) => {
     const m = map.current,
@@ -85,7 +86,7 @@ export default function TripMap({ data, s, trafficState, time, close, enter }) {
           <Radio size={13} />
           {label}
         </span>
-        <IconButton title="Center on my train" onClick={recenter}>
+        <IconButton title={onFoot ? 'Center on me' : 'Center on my train'} onClick={recenter}>
           <LocateFixed />
         </IconButton>
         <IconButton title="Close onboard map" onClick={close}>
@@ -152,7 +153,8 @@ export default function TripMap({ data, s, trafficState, time, close, enter }) {
               <Badge line={s.p.line} size={26} />
               <div>
                 <small>
-                  {s.aligned ? 'At' : 'Next'} · {s.following ? 'MTA estimates' : 'Simulation'}
+                  {onFoot ? 'On foot' : s.aligned ? 'At' : 'Next'} ·{' '}
+                  {s.following ? 'MTA estimates' : 'Simulation'}
                 </small>
                 <strong>{name}</strong>
               </div>

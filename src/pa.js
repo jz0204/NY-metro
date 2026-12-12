@@ -73,7 +73,7 @@ export class PublicAddress {
     }
   }
   update(s) {
-    if (!s.announcements) {
+    if (!s.announcements || s.away || (s.visit?.kind === 'departing' && !s.open)) {
       if (this.playing.length) this.cancel()
       this.last = ''
       return
@@ -81,7 +81,10 @@ export class PublicAddress {
     const station = s.p.stops[s.i]
     const route = s.p.line + '-' + s.p.stops.at(-1)
     const state = s.open
-      ? s.mode === 'ride' && s.dwell <= 3.05 && !s.hold && !s.walker.blocksDoors
+      ? s.mode === 'ride' &&
+        s.dwell <= 3.05 &&
+        !s.hold &&
+        (!s.walker.blocksDoors || s.visit?.kind === 'departing')
         ? 'stand'
         : 'route'
       : s.served

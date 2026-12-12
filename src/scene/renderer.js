@@ -241,6 +241,7 @@ export class View {
       power: { value: 0 },
       doorSide: { value: 1 },
       opposingActive: { value: 0 },
+      trainPresent: { value: 1 },
       halfWidth: { value: operation.spec.width / 2 },
       carLength: { value: operation.spec.length },
       carLast: { value: operation.spec.cars - 1 },
@@ -486,6 +487,7 @@ export class View {
       walker.pitch,
       walker.sitting,
       s.i,
+      s.visit?.kind,
     ].join()
     if (!this.dirty && this.signature === signature) return
     this.dirty = false
@@ -554,6 +556,7 @@ export class View {
     u.platformSide.value = location.platform.side
     u.platformWidth.value = location.platform.width
     u.opposingActive.value = visibleTrain ? 1 : 0
+    u.trainPresent.value = s.away ? 0 : 1
     u.doorSide.value = platform.side
     const lanes = corridorAt(s.p, s.opposing ?? d)?.[2]
     u.otherLane.value = lanes?.findLast((x) => x < 0) ?? lanes?.[0] ?? -3.95
@@ -568,10 +571,10 @@ export class View {
       positionCars(frames, s.p, spec, s.opposing, true)
     }
     this.other?.visible(visibleTrain)
-    this.trail.visible(!front && (!seat || walker.outside || walker.car > 0))
+    this.trail.visible(!s.away && !front && (!seat || walker.outside || walker.car > 0))
     // Interior camera positions never need to draw the first car when
     // travelling in another compartment.
-    this.train.visible(!(seat && !walker.outside && walker.car > 0))
+    this.train.visible(!s.away && !(seat && !walker.outside && walker.car > 0))
     if (front) {
       this.dashboard(s)
       this.monitor(s)

@@ -45,11 +45,11 @@ export class Walker {
   }
   get platform() {
     const t = this.train
-    return platformAt(t.p, t.i, t.spec)
+    return platformAt(t.p, t.stationIndex, t.spec)
   }
   get hall() {
     const t = this.train
-    return concourse(this.platform, t.p.raised?.[t.i])
+    return concourse(this.platform, t.p.raised?.[t.stationIndex])
   }
   get localZ() {
     return this.z - this.train.d + this.platform.marker
@@ -67,7 +67,7 @@ export class Walker {
   }
   get canCross() {
     const s = this.train
-    return s.aligned && s.open && s.door >= 0.96
+    return !s.visit && s.aligned && s.open && s.door >= 0.96
   }
   get outside() {
     return this.area !== 'car'
@@ -110,16 +110,16 @@ export class Walker {
     this.sitting = false
   }
   placeOutside(front = false) {
-    if (!this.canCross) return false
+    if (!this.canCross && !(front && this.outside && this.train.visit)) return false
     this.stop()
     const { side, edge } = this.platform
-    const entry = front ? -5.35 : this.nearestDoor
+    const entry = front ? this.train.d - this.platform.marker - 5.35 : this.nearestDoor
     this.area = 'platform'
     this.x = side * (edge + (front ? 1.48 : 1.03))
     this.z = entry
     this.face(-side * (front ? 2.774 : 1.66), front ? -0.124 : -0.145)
     this.sitting = false
-    this.train.hold = true
+    if (!this.train.visit) this.train.hold = true
     this.train.camera = 'Passenger'
     return true
   }

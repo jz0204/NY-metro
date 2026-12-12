@@ -12,7 +12,7 @@ export const shading = `
   uniform vec3 upholstery;
   uniform vec3 sunAxis;
   uniform sampler2D image;
-  uniform float mirrorSide,interiorGlass,door;
+  uniform float mirrorSide,interiorGlass,door,trainPresent;
   #ifdef GLASS
     uniform sampler2D leftGlass,rightGlass;
     uniform vec2 filmSize;
@@ -102,7 +102,7 @@ export const shading = `
     float seam=abs(mod(lampZ+2.,4.)-2.);
     float stripe=1.-.19*band(seam-1.98,.43);
     float hemi=.49+.51*N.y;
-    float beam=headlight(coord);
+    float beam=headlight(coord)*trainPresent;
     if(opposingActive>.5)beam+=headlight(vec3(x-otherLane,y,distanceAlong-opposing-z));
     float lightX=(halfWidth+.846)*platformSide;
     float lightFar=lightX+(platformWidth-1.54)*platformSide;
@@ -211,7 +211,7 @@ export const shading = `
       }
       if(y<1.065 && car)lighting*=.52;
       if(y<.1)lighting*=.69;
-      if(!car && y<1.15)lighting*=1.-.84*band(x,1.94)*smoothstep(-2.,1.,z);
+      if(!car && y<1.15)lighting*=1.-.84*trainPresent*band(x,1.94)*smoothstep(-2.,1.,z);
       float reach=.19+.67*station+pool*.52;
       float stripes=.22*band(R.y-.201,.057)+.31*band(R.y-.47,.141)+.13*band(R.y+.171,.087);
       float env=.051+.045*cos(R.y*23.)+.026*sin(R.y*53.);

@@ -1,3 +1,4 @@
+import { stationGain } from './platform.js'
 import { PublicAddress } from './pa.js'
 import { vintage } from './network.js'
 // Continuous Web Audio synthesis. All gains are ramped to avoid clicks.
@@ -114,6 +115,7 @@ class TrainSound {
     const c = this.ctx
     this.setPlaying(!s.paused && !s.finished)
     if (s.paused || s.finished) return
+    const gain = stationGain(s)
     const speed = s.speed,
       roll = Math.min(1, speed / 15)
     const load = Math.abs(s.applied) * Math.min(1, speed / 2)
@@ -141,10 +143,12 @@ class TrainSound {
     this.power = s.power
     const adjust = (layer, hz, val) => {
       layer[0].frequency.setTargetAtTime(hz, c.currentTime, 0.08)
-      layer[1].setTargetAtTime(val, c.currentTime, 0.085)
+      const distanceGain = layer === this.fan || layer === this.passing ? 1 : gain
+      layer[1].setTargetAtTime(val * distanceGain, c.currentTime, 0.085)
     }
-    const separation = s.opposing == null ? Infinity : s.opposing - s.d
-    const proximity = 1 / (1 + Math.max(0, separation, -separation - s.spec.total) / 16)
+    const eye = s.d + s.spec.total * 0.5 - (s.camera === 'Passenger' ? s.walker.z : 0)
+    const separation = s.opposing == null ? Infinity : s.opposing - eye
+    const proximity = 1 / (1 + Math.max(0, Math.abs(separation) - s.spec.total * 0.5) / 16)
     adjust(this.passing, separation > 0 ? 418 : 308, proximity * 0.38)
     adjust(this.fan, outside ? 316 : 160, outside ? 0.085 : 0.102)
     adjust(this.trackbed, 157 + speed * 7, 0.28 * roll * (outside ? 1.23 : 0.79))
@@ -163,12 +167,16 @@ class TrainSound {
     if (Math.floor(s.d / 12.2) !== this.joint && roll > 0.04) {
       this.joint = Math.floor(s.d / 12.2)
       for (const offset of [0, Math.min(0.19, 1.8 / speed)]) {
-        this.note(740 + Math.random() * 96, 0.29 * roll, offset, 0.113, true, -0.26)
-        this.note(1460, 0.143 * roll, offset + 0.06, 0.099, true, 0.26)
-        this.note(95, 0.11 * roll, offset, 0.11)
+        this.note(740 + Math.random() * 96, 0.29 * roll * gain, offset, 0.113, true, -0.26)
+        this.note(1460, 0.143 * roll * gain, offset + 0.06, 0.099, true, 0.26)
+        this.note(95, 0.11 * roll * gain, offset, 0.11)
       }
     }
-    if (this.open !== undefined && this.open !== s.open) {
+    if (
+      this.open !== undefined &&
+      this.open !== s.open &&
+      (!s.visit || s.visit.kind === 'departing' || s.open)
+    ) {
       if (!s.open) {
         for (const [f, t] of [
           [988, 0],
@@ -184,11 +192,14 @@ class TrainSound {
       this.note(3400, 0.174, 0.18, 1.69, true, pan)
       this.note(155, 0.045, 0.1, 1.8)
     }
-    if ((this.door > 0 && s.door === 0) || (this.door < 1 && s.door === 1)) {
+    if (
+      (this.door > 0 && s.door === 0 && (!s.visit || s.visit.kind === 'departing')) ||
+      (this.door < 1 && s.door === 1)
+    ) {
       this.note(1900, 0.21, 0, 0.14, true)
       this.note(80, 0.16, 0.045, 0.35)
     }
-    if (this.speed > 0.15 && speed <= 0.15) this.note(4200, 0.14, 0, 1.7, true)
+    if (!s.away && this.speed > 0.15 && speed <= 0.15) this.note(4200, 0.14, 0, 1.7, true)
     this.door = s.door
     this.open = s.open
     this.speed = speed

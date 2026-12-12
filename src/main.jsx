@@ -585,7 +585,7 @@ function App({ data }) {
     m.follow = false
     if (!id) m.fit(t.p)
   }
-  function enter(mode, stationId, fromStation) {
+  function enter(mode, stationId, fromStation, position) {
     const at = now()
     let chosen = fromStation ?? train
     if (!chosen) {
@@ -608,7 +608,9 @@ function App({ data }) {
       mode: mode === 'drive' ? 'drive' : 'ride',
       traffic,
       at,
-      explore: mode === 'walk' ? chosen.p.stops.indexOf(stationId) : null,
+      explore: mode === 'walk' || mode === 'arrival' ? chosen.p.stops.indexOf(stationId) : null,
+      waitForTrain: mode === 'arrival',
+      position,
     })
   }
   function sound() {

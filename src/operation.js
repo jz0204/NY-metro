@@ -1,3 +1,4 @@
+import { afterMovement, checkWait, startApproach, startDeparture, skipWait } from './platform.js'
 import { speedCurve, trackSection } from './railway.js'
 import { adjacentTrains, approachSpeed, nextForecast } from './tracking.js'
 import { Walker } from './walk.js'
@@ -49,6 +50,14 @@ export class Operation {
     if (session.explore != null) {
       this.reset(session.explore)
       this.walker.placeOutside(true)
+      if (session.position && this.walker.platform.id === session.position.id) {
+        const pos = session.position,
+          w = this.walker
+        w.z = clamp(pos.z, -w.platform.pad + 2.1, w.platform.rear - 2.1)
+        w.x = w.platform.side * (w.platform.edge + clamp(pos.fromEdge, 0.33, w.platform.width - 0.38))
+        w.face(pos.yaw, pos.pitch)
+      }
+      if (session.waitForTrain) this.lookForTrain(Math.max(0, train.times[this.i * 2] - at))
     }
   }
   // Wall-clock traffic and a player's run have different clocks. Keep
@@ -57,6 +66,14 @@ export class Operation {
   updateTraffic(trains, wall) {
     this.baseline = wall
     this.departures = { trains, wall }
+    if (this.visit?.kind === 'waiting' && !this.paused && this.rate === 1) {
+      const train = trains.find((t) => t.id === this.train.id && t.live)
+      const idx = train?.p.stops.indexOf(this.p.stops[this.i])
+      if (idx >= 0) {
+        const remaining = train.times[idx * 2] - wall - this.visit.duration
+        if (Number.isFinite(remaining)) this.visit.wait = Math.max(0, remaining)
+      }
+    }
     if (Math.abs(this.clock - wall) > 40) {
       this.report = null
       return
@@ -102,6 +119,21 @@ export class Operation {
       }
     }
   }
+  get stationIndex() {
+    return this.visit?.index ?? this.i
+  }
+  get away() {
+    return this.visit?.kind === 'waiting' || this.visit?.kind === 'empty'
+  }
+  lookForTrain(seconds = 0) {
+    return startApproach(this, seconds)
+  }
+  letGo() {
+    return startDeparture(this)
+  }
+  skipWait() {
+    skipWait(this)
+  }
   get section() {
     return trackSection(this.p, this.d + this.spec.total * 0.5)
   }
@@ -122,6 +154,7 @@ export class Operation {
     this.alertTime = 3
   }
   reset(index) {
+    this.visit = null
     this.i = clamp(index, 0, this.p.stops.length - 1)
     this.d = this.p.dist[this.i]
     this.speed = this.power = this.applied = this.accel = 0
@@ -137,6 +170,7 @@ export class Operation {
     this.walker.placeInside()
   }
   switchMode() {
+    if (this.visit) return
     this.walker.placeInside()
     this.hold = false
     this.mode = this.mode === 'drive' ? 'ride' : 'drive'
@@ -174,17 +208,23 @@ export class Operation {
     let dt = elapsed * this.rate
     this.clock += dt
     this.encounter()
+    if (checkWait(this, dt)) {
+      this.alertTime -= dt
+      return
+    }
+    const previous = this.d
     while (dt > 0.000001) {
       const step = Math.min(dt, 1 / 60)
       this.step(step)
       dt -= step
     }
+    afterMovement(this, previous)
   }
   step(dt) {
     if (this.finished) return
     this.alertTime -= dt
     const auto = this.mode === 'ride'
-    if (this.served && auto && !this.hold && !this.walker.blocksDoors) {
+    if (this.served && auto && !this.hold && (!this.walker.blocksDoors || this.visit?.kind === 'departing')) {
       this.dwell -= dt
       if (this.dwell <= 0) this.open = false
     }

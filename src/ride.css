@@ -930,3 +930,89 @@
     min-width: 30px;
   }
 }
+
+.walkActions button:disabled,
+.modal button:disabled {
+  opacity: 0.61;
+  cursor: default;
+}
+.platformPlay,
+.departureType {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  margin: 13px 16px 0;
+}
+.platformPlay button,
+.departureType button {
+  gap: 7px;
+  flex: 1;
+  padding: 9px 4px;
+  font-weight: 610;
+  font-size: 12.5px;
+  white-space: nowrap;
+  border-radius: 7px;
+}
+.platformPlay button {
+  background: #ffffff0e;
+  color: var(--gold);
+  border: 1px solid #f4c83d35;
+}
+.platformPlay button:hover {
+  background: #f4c83d1d;
+}
+.platformPlay kbd {
+  color: #c6c2b3;
+  font-size: 11px;
+}
+.departureType {
+  background: #080b10af;
+  padding: 4px;
+  border: 1px solid #ffffff1c;
+  border-radius: 10px;
+}
+.departureType button {
+  padding: 7px;
+  color: #adb8c9;
+}
+.departureType [aria-pressed='true'] {
+  background: #303b4a;
+  color: #fff;
+}
+@media (max-height: 560px) {
+  .modal .connections {
+    max-height: 95dvh;
+  }
+  .connections .paneltitle {
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+  .connectionHeader {
+    display: none;
+  }
+  .platformPlay,
+  .departureType {
+    margin-top: 5px;
+  }
+  .platformPlay button,
+  .returnPlatform {
+    padding-block: 7px;
+  }
+  .departureType button {
+    padding-block: 4px;
+  }
+  .connections p {
+    display: none;
+  }
+  .connectionsList {
+    margin-top: 8px;
+  }
+}
+@media (max-width: 399px) {
+  .platformPlay kbd {
+    display: none;
+  }
+  .departureType button {
+    font-size: 12px;
+  }
+}

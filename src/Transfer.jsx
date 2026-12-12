@@ -1,11 +1,31 @@
-import React, { useMemo } from 'react'
-import { ArrowRight, Shuffle, X } from 'lucide-react'
+import React, { useMemo, useState } from 'react'
+import { ArrowRight, ArrowDownToLine, ArrowUpFromLine, Shuffle, X } from 'lucide-react'
 import { Badge, IconButton, number } from './main'
 import { connections, estimate } from './connections'
 import { title } from './network'
 
-export default function Transfer({ data, trains, time, s, enter, close }) {
-  const id = s.p.stops[s.i]
+export default function Transfer({ data, trains, time, s, enter, close, watch }) {
+  const id = s.p.stops[s.stationIndex]
+  const [wait, setWait] = useState(s.away)
+  const choose = (stop, train) => {
+    const w = s.walker
+    const same =
+      stop === id && s.p.direction === train.p.direction && w.area === 'platform' && w.platform.id != null
+    const pos = same
+      ? {
+          id: w.platform.id,
+          z: w.localZ,
+          fromEdge: Math.abs(w.x) - w.platform.edge,
+          yaw: w.yaw,
+          pitch: w.pitch,
+        }
+      : null
+    enter(wait && train.p.stops.indexOf(stop) > 0 ? 'arrival' : 'walk', stop, train, pos)
+  }
+  const play = (arrive) => {
+    close()
+    watch(arrive)
+  }
   const options = useMemo(
     () => connections(data, trains, id, time, s.train),
     [trains, id, Math.floor(time), s.train],
@@ -24,7 +44,7 @@ export default function Transfer({ data, trains, time, s, enter, close }) {
             ? 'Northbound'
             : 'Southbound'
     return (
-      <button className="connection" key={code} onClick={() => enter('walk', stop, train)}>
+      <button className="connection" key={code} onClick={() => choose(stop, train)}>
         <Badge line={train.p.line} size={28} />
         <span>
           <strong>{train.p.dest}</strong>
@@ -68,7 +88,35 @@ export default function Transfer({ data, trains, time, s, enter, close }) {
           <Badge line={s.p.line} size={24} />
           <strong id="stationTransfer">{title(data.stops[id][0])}</strong>
         </div>
-        <p>Select a departure to start on its platform with the doors open.</p>
+        {!s.visit && (
+          <div className="platformPlay">
+            {s.stationIndex > 0 && (
+              <button onClick={() => play(true)}>
+                <ArrowDownToLine size={15} />
+                Replay arrival <kbd>R</kbd>
+              </button>
+            )}
+            {!s.last && (
+              <button onClick={() => play(false)}>
+                <ArrowUpFromLine size={15} />
+                Let train leave <kbd>G</kbd>
+              </button>
+            )}
+          </div>
+        )}
+        <div className="departureType" role="group" aria-label="When to join a departure">
+          <button aria-pressed={!wait} onClick={() => setWait(false)}>
+            Meet now
+          </button>
+          <button aria-pressed={wait} onClick={() => setWait(true)}>
+            Wait for arrival
+          </button>
+        </div>
+        <p>
+          {wait
+            ? 'Wait on the platform or skip to the approach. Originating trains start here.'
+            : 'Choose a train to meet it on the platform with its doors open.'}
+        </p>
         <div className="connectionsList">
           {services.map(row)}
           {practice.length > 0 && <h4>{services.length ? 'Other directions' : 'Practice runs'}</h4>}

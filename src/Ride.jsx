@@ -60,6 +60,7 @@ const walkKeys = [
   ['E', 'Board or step out'],
   ['V', 'Sit or stand up'],
   ['T', 'Transfers at this station'],
+  ['R / G', 'Replay arrival / let train leave'],
   ['F / X', 'Walk / train front'],
   ['M', 'Onboard map'],
   ['H', 'Show or hide HUD'],
@@ -117,6 +118,15 @@ function status(s) {
   if (s.finished) return 'End of the line'
   if (s.paused) return 'Simulation paused'
   if (s.alertTime > 0) return s.alert
+  if (s.visit) {
+    if (s.visit.kind === 'waiting') {
+      const secs = Math.ceil(s.visit.wait + s.visit.duration)
+      return 'Train due in ' + Math.floor(secs / 60) + '∶' + String(secs % 60).padStart(2, '0')
+    }
+    if (s.visit.kind === 'arriving') return s.open ? 'Doors opening' : 'Train arriving'
+    if (s.visit.kind === 'empty') return 'On foot · Select a departure'
+    return s.open ? 'Train about to leave' : s.door ? 'Doors closing' : 'Train leaving'
+  }
   if (s.door < 1 && s.open) return 'Doors opening'
   if (s.door > 0 && !s.open) return 'Doors closing'
   if (s.open && (s.hold || s.walker.blocksDoors)) return 'Doors open · Waiting for you'
@@ -197,7 +207,11 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
     if (s.paused || s.finished || mapOpen || help) unlock()
   }, [s.paused, s.finished, mapOpen, help])
   const changeCamera = (camera) => {
-    if (camera === 'Cab' && walker.outside) walker.board()
+    if (camera === 'Cab' && walker.outside && !walker.board()) {
+      s.message('Board after the train has stopped')
+      pickCamera(false)
+      return
+    }
     walker.stop()
     s.camera = camera
     pickCamera(false)
@@ -222,9 +236,21 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
     pickCamera(false)
     showTransfers(open)
   }
+  const watch = (coming) => {
+    if (!walker.outside || s.visit) return
+    if (coming) {
+      if (!s.lookForTrain()) s.message('This train starts here')
+    } else if (!s.letGo()) s.message('This train ends here')
+    repaint()
+  }
   const cross = () => {
     if (walker.atExit) {
-      leave(s.p.stops[s.i])
+      leave(s.p.stops[s.stationIndex])
+      return
+    }
+    if (s.visit) {
+      if (s.visit.kind === 'waiting') s.skipWait()
+      else if (s.visit.kind === 'empty') transfer(true)
       return
     }
     if (walker.outside) walker.board()
@@ -239,7 +265,9 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
     if (!walker.outside) walker.seat(target)
   }
   const restart = () => {
-    s.reset(s.finished ? 0 : s.aligned ? s.i : s.i - 1)
+    const atStation = walker.outside
+    s.reset(s.finished ? 0 : atStation ? s.stationIndex : s.aligned ? s.i : s.i - 1)
+    if (atStation) walker.placeOutside(true)
     showHelp(false)
     repaint()
   }
@@ -330,6 +358,8 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
         },
         KeyE: cross,
         KeyT: () => transfer(true),
+        KeyR: () => watch(true),
+        KeyG: () => watch(false),
         KeyX: platform,
         KeyV: () => {
           if (walking) stand()
@@ -370,7 +400,12 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
     : m > 402
       ? (m / 1609.34).toFixed(2) + ' mi'
       : Math.round(m * 3.28084) + ' ft'
-  const station = s.p.stops[s.i]
+  const station = s.p.stops[s.stationIndex]
+  const platformAction = s.visit
+    ? { waiting: 'Skip wait', arriving: 'Arriving', departing: 'Leaving', empty: 'Next train' }[s.visit.kind]
+    : 'Board train'
+  const platformStatus = !!s.visit && s.visit.kind !== 'arriving'
+  const busy = s.visit && !s.away && !walker.atExit
   const pct = s.i ? (s.d - s.p.dist[s.i - 1]) / (s.p.dist[s.i] - s.p.dist[s.i - 1]) : 1
   const aim = () => {
     const box = canvas.current?.getBoundingClientRect()
@@ -549,12 +584,14 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
           </IconButton>
           {camerasOpen && (
             <div className="cameraMenu panel">
-              {cameras.map((c) => (
-                <button key={c} onClick={() => changeCamera(c)}>
-                  {c === 'Passenger' ? 'Passenger · Walk' : c}
-                  {c === s.camera && <Check size={16} />}
-                </button>
-              ))}
+              {cameras
+                .filter((c) => !s.visit || c !== 'Cab')
+                .map((c) => (
+                  <button key={c} onClick={() => changeCamera(c)}>
+                    {c === 'Passenger' ? 'Passenger · Walk' : c}
+                    {c === s.camera && <Check size={16} />}
+                  </button>
+                ))}
               {canLock && (
                 <button className="freeLook" onClick={freeLook}>
                   <span>
@@ -579,12 +616,12 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
           </div>
           <div className="progress">
             <div>
-              <small>{s.aligned ? 'At station' : 'Next stop'}</small>
-              <strong>{s.aligned ? '' : distance}</strong>
+              <small>{s.visit ? 'Platform' : s.aligned ? 'At station' : 'Next stop'}</small>
+              <strong>{s.aligned || platformStatus ? '' : distance}</strong>
             </div>
             <strong>{title(data.stops[station][0])}</strong>
             <div className="segment">
-              <span style={{ width: Math.min(100, pct * 100) + '%' }} />
+              <span style={{ width: (platformStatus ? 100 : Math.max(0, Math.min(100, pct * 100))) + '%' }} />
             </div>
             <small className="readout">{status(s)}</small>
           </div>
@@ -605,7 +642,11 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
                   {walker.sitting ? 'Stand' : 'Sit'}
                 </button>
               )}
-              <button className={walker.outside || s.hold ? 'illuminated' : ''} onClick={action(cross)}>
+              <button
+                disabled={!!busy}
+                className={walker.outside || s.hold ? 'illuminated' : ''}
+                onClick={action(cross)}
+              >
                 {walker.atExit ? (
                   <LogOut />
                 ) : walker.outside ? (
@@ -618,7 +659,7 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
                 {walker.atExit
                   ? 'Exit station'
                   : walker.outside
-                    ? 'Board train'
+                    ? platformAction
                     : walker.canCross
                       ? 'Step out'
                       : s.hold
@@ -698,6 +739,7 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
           s={s}
           enter={enter}
           close={() => transfer(false)}
+          watch={watch}
         />
       )}
       {modal && !transfers && (
@@ -746,7 +788,7 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
                       ))}
                       <p>
                         {walking
-                          ? 'Use the open doors to explore the platform or board a different car. The train waits for you. Take the stairs to the fare gates.'
+                          ? 'Walk through open doors, explore the platform or climb the stairs to the fare gates. Open Transfers to watch a train arrive, let it leave or choose another service.'
                           : 'Use the lever in the cab or the power slider. Stop within 7 m of the marker and open the doors. Close them before applying power. The track readout shows mapped speed limits where available. Switch off brake assist to control the full approach.'}
                       </p>
                     </>
@@ -761,6 +803,7 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
                   </button>
                   <button
                     className="row"
+                    disabled={!!s.visit}
                     onClick={action(() => {
                       s.switchMode()
                       s.paused = false

@@ -172,6 +172,15 @@ function inFilter(filter, line) {
   return !filter || (filter.exact ? line === filter.line : family(line) === filter.line)
 }
 
+// At station scale the player has a position of their own. A train can
+// depart while the same on-foot marker remains on the platform.
+export function footPosition(run) {
+  const w = run?.walker
+  if (!w?.outside) return
+  const [x, y, a] = point(run.p, run.d + run.spec.total * 0.5 - w.z)
+  return [x - (Math.sin(a) * w.x) / 1.81, y + (Math.cos(a) * w.x) / 1.81, a + w.yaw]
+}
+
 export class MetroMap {
   constructor(el, data, events, viewport) {
     this.el = el
@@ -261,7 +270,7 @@ export class MetroMap {
       if (this.w && this.opts) {
         if (this.follow && this.opts.train && ms - (this.lastFollow || 0) > 650) {
           const train = this.opts.train
-          const [x, y] = this.position(train)
+          const [x, y] = footPosition(this.opts.simulation) ?? this.position(train)
           this.focus(x, y, this.view.k)
           this.lastFollow = ms
         }
@@ -539,6 +548,9 @@ export class MetroMap {
       const [xx, yy, a] = this.position(t, time)
       return [...this.pos(xx, yy), a]
     }
+    const run = this.opts.simulation
+    const feet = footPosition(run)
+    const actor = feet ? [...this.pos(feet[0], feet[1]), feet[2]] : null
     if (this.physical && this.view.k > 1.03 && layers.tracks !== false) {
       if (layers.trains)
         for (const t of trains) {
@@ -549,9 +561,11 @@ export class MetroMap {
           if (x < -radius || x > w + radius || y < -radius || y > h + radius) continue
           drawConsist(this, c, t, distance, false)
         }
-      if (train) drawConsist(this, c, train, this.opts.simulation?.d ?? stateAt(train, time).d, true)
+      if (train && !run?.away)
+        drawConsist(this, c, train, this.opts.simulation?.d ?? stateAt(train, time).d, true)
     }
-    const chosen = train && coords(train)
+    const chosen = train && !run?.away && coords(train)
+    if (actor) used.push(actor)
     if (chosen) used.push(chosen)
     c.textAlign = 'center'
     c.textBaseline = 'middle'
@@ -587,7 +601,7 @@ export class MetroMap {
         c.fillText(bullet(l), x, y + 0.65)
         this.hits.push({ x, y, r: 15, item: t })
       }
-    if (chosen) {
+    if (chosen && (!actor || Math.hypot(chosen[0] - actor[0], chosen[1] - actor[1]) > 34)) {
       const [x, y, a] = chosen
       const col = color(train.p.line)
       c.save()
@@ -623,6 +637,25 @@ export class MetroMap {
       for (const px of [-4, 4]) circle(c, px, 3, 1.2, c.strokeStyle)
       c.restore()
       this.hits.unshift({ x, y, r: 24, item: train })
+    }
+    if (actor) {
+      const [x, y, angle] = actor
+      c.save()
+      c.translate(x, y)
+      c.rotate(angle)
+      const rays = c.createRadialGradient(0, 0, 5, 0, 0, 35)
+      rays.addColorStop(0, '#ffcf35b0')
+      rays.addColorStop(1, '#ffe17800')
+      c.fillStyle = rays
+      c.beginPath()
+      c.moveTo(0, 0)
+      c.arc(0, 0, 35, -0.71, 0.71)
+      c.closePath()
+      c.fill()
+      circle(c, 0, 0, 12, '#1118217f')
+      circle(c, 0, 0, 7, '#ffcf35', '#fff', 2)
+      c.restore()
+      this.hits.unshift({ x, y, r: 12, item: run.p.stops[run.stationIndex], description: 'You are here' })
     }
     this.hits.push(...this.stationHits)
     const hover = this.hits.find((h) => h.item === this.over)
