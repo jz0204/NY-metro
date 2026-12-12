@@ -31,7 +31,7 @@ export function stationSign(view, id, small = false) {
     fill(c, 0, 0, w, h, '#101113')
     fill(c, 0, 9, w, 4, '#eeeff2')
     text(c, name, 24, h * 0.555, 86, 'white', 'left', small ? 960 : 820)
-    if (!small) badge(c, view.sim.p.line, 938, 77, 51)
+    if (!small) badge(c, (view.localServices?.get(id) ?? view.sim.p).line, 938, 77, 51)
   })
 }
 
@@ -430,7 +430,7 @@ export function refreshBoards(view) {
   for (const [id, last] of view.boards) {
     const index = s.p.stops.indexOf(id)
     if (index < 0 || Math.abs(s.p.dist[index] - s.d) > 620) continue
-    const rows = stationDisplay(s, id, wall)
+    const rows = stationDisplay(s, id, wall, view.localServices?.get(id))
     const signature = JSON.stringify(rows)
     if (last === signature) continue
     const tex = view.images.get('countdown' + id)
@@ -445,7 +445,7 @@ export function refreshBoards(view) {
 // Platform wayfinding is laid out from station metadata, including transfers
 // between the different lines of a complex.
 export function wayfinding(view, id, street) {
-  const p = view.sim.p,
+  const p = view.localServices?.get(id) ?? view.sim.p,
     info = view.data.stationInfo?.[id]
   const near = info?.[p.direction === 'N' ? 3 : 4]
   const without = (a) => a !== p.line && a !== 'SIR'
@@ -517,7 +517,7 @@ export function wayfinding(view, id, street) {
       }
   })
   const board = view.paint('countdown' + id, 1536, 338, (c, w, h) => {
-    const rows = stationDisplay(view.sim, id, Date.now() / 1000)
+    const rows = stationDisplay(view.sim, id, Date.now() / 1000, p)
     view.boards ??= new Map()
     view.boards.set(id, JSON.stringify(rows))
     renderBoard(c, w, h, rows)

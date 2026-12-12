@@ -12,6 +12,14 @@ network=json.load(gzip.open('public/network.gz'))
 mta={x['gtfs_stop_id']:x for x in json.loads((directory/'stations.json').read_text())}
 stops={k:np.array(v[1:3])*1.81 for k,v in network['stops'].items()}
 
+# The Flushing-bound local from east of 74 St to 111 St shares the
+# Roosevelt Av viaduct with track 1, the express and the yard leads.
+# Its OSM way uses a different layer number along that entire span.
+# Normalize the shared deck only. The flyover at 111 St stays on layer 3.
+def deck(key):
+    level=int((ways[key][1].get('layer') or '0').split(';')[0])
+    return 2 if key==813466508 and level==1 else level
+
 def orient(r):
     order=r['ways']
     path=[]
@@ -25,7 +33,7 @@ def orient(r):
             assert path[-1]==seq[0]
             seq=seq[1:]
         path.extend(seq)
-        level=int((tags.get('layer') or '0').split(';')[0])
+        level=deck(key)
         sky=tags.get('tunnel')!='yes' and tags.get('location')!='underground'
         spans.append([len(path)-1,level,sky,key])
     P=np.array(path)*1.81
@@ -48,7 +56,7 @@ for r in routes:orient(r)
 for key,entry in sidings():ways.setdefault(key,entry)
 railkeys=[k for k,(_,t,_) in ways.items() if t.get('operator','') in ('New York City Transit Authority','Staten Island Rapid Transit Operating Authority')]
 rails=[LineString(np.array(ways[k][0])*1.81) for k in railkeys]
-levels=np.array([int((ways[k][1].get('layer') or '0').split(';')[0]) for k in railkeys])
+levels=np.array([deck(k) for k in railkeys])
 tree=STRtree(rails)
 def tangent(line,d):
     a=np.array(line.interpolate(max(0,d-7)).coords[0])
@@ -110,7 +118,14 @@ def pair(p,j):
         if worst>max(72,length*.04):return
         if cross and worst>42:return
         cost= u+w+diff*.3+worst*1.35+(k-i-1)*.8
-        if p['line']!=route['key']:cost+=5.5
+        if p['line']!=route['key']:
+            cost+=5.5
+            # A peak-direction express can start with local stops. Once
+            # it begins skipping stations prefer the express relation,
+            # even where a single track change would otherwise outweigh
+            # the small separation between the parallel centrelines.
+            if p['line'] in {'6X','7X','FX'} and k-i>1:
+                cost+=155
         return cost,i,k
     options=[(c[0],ix,c[1],c[2]) for ix,r in enumerate(routes) if family(r['key'])==family(p['line']) and (c:=score(r,False))]
     if not options:
@@ -226,6 +241,25 @@ def facilities(r):
         previous=r['at'][last]
     return segments
 
+def unused_platforms():
+    # A station can temporarily have no service in one direction. Keep
+    # its platform on the map without creating a scheduled stop or trip.
+    called=set()
+    skipped=set()
+    for segments in matched.values():
+        for ix,start,end in segments:
+            r=routes[ix]
+            called.update(r['positions'][j][1] for j in (start,end))
+            skipped.update((ix,j) for j in range(start+1,end))
+    extra=defaultdict(list)
+    for ix,j in sorted(skipped):
+        r=routes[ix]
+        if not r['positions'][j][1] or r['positions'][j][1] in called:continue
+        matches=[(dist,id) for id,(i,dist) in hits[r['id']].items() if i==j and dist<80]
+        if matches:
+            extra[ix].append([j,min(matches)[1]])
+    return extra
+
 def export():
     routings=[]
     for i,r in enumerate(routes):
@@ -241,7 +275,7 @@ def export():
         st=mta[id]
         info[id]=[st['division'],st['line'],st['borough'],st['north_direction_label'],st['south_direction_label'],
                   sorted(transfers[st['complex_id']]),st['ada']]
-    result=dict(alignments=routings,patterns=matched,info=info)
+    result=dict(alignments=routings,patterns=matched,info=info,unused=unused_platforms())
     output=Path('public/railway.gz')
     output.write_bytes(gzip.compress(json.dumps(result,ensure_ascii=False,separators=(',',':')).encode(),mtime=0))
     print('Wrote',output,output.stat().st_size)

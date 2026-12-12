@@ -26,6 +26,8 @@ export function platformIndex(data) {
       if (!records.has(key))
         records.set(key, {
           ...position(p, i),
+          p,
+          index: i,
           way,
           side,
           width,

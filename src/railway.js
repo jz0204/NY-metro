@@ -43,6 +43,7 @@ export function connectRailway(data, survey) {
     if (!matches || matches.length !== p.stops.length - 1 || matches.some((x) => !x)) continue
     const path = [],
       indices = [],
+      unused = [],
       platforms = [],
       profile = [],
       guide = [],
@@ -54,6 +55,12 @@ export function connectRailway(data, survey) {
       const a = r.platforms[from][0],
         b = r.platforms[to][0]
       const origin = coordinate(r.line, a)
+      for (const [index, stop] of survey.unused?.[id] ?? []) {
+        if (from < index && index < to) {
+          const [at, ...platform] = r.platforms[index]
+          unused.push({ stop, platform, d: start + at - a })
+        }
+      }
       // Smooth splices where overlapping service variants use adjacent
       // platform tracks. No jumps or artificial stops at a seam.
       const previous = path.at(-1) ?? origin
@@ -101,7 +108,7 @@ export function connectRailway(data, survey) {
       start += b - a
     }
     p.indices = indices
-    p.rail = { platforms, profile, guide, references }
+    p.rail = { platforms, profile, guide, references, unused }
     p.path = path
   }
 }

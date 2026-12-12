@@ -35,9 +35,8 @@ export const estimate = (seconds) =>
 // Only show departures aligned with this platform's direction. A local
 // simulation can be hours ahead of the live clock, so label the player's
 // train independently and derive all other predictions from wall time.
-export function stationDisplay(sim, id, wall) {
-  const p = sim.p
-  const atStop = sim.aligned && p.stops[sim.i] === id
+export function stationDisplay(sim, id, wall, p = sim.p) {
+  const atStop = p === sim.p && sim.aligned && p.stops[sim.i] === id
   const rows = []
   if (atStop) {
     rows.push([p.line, p.dest, sim.last ? 'Last stop' : sim.open ? 'Boarding' : 'Stopped', 'Simulation'])

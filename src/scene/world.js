@@ -1,3 +1,4 @@
+import { passingAt } from '../passing.js'
 import { stationStyle, wallFinish, barrel } from './architecture'
 import { buildBlocks, groundLevel } from './city'
 import { bridgeDeck, bridgeGround, expressDeck, structures } from './bridges'
@@ -14,11 +15,14 @@ export function site(view, s) {
   if (i < 0) i = p.dist.length - 1
   let platform = platformAt(p, i, spec)
   if (s > platform.marker + platform.pad && i + 1 < p.stops.length) platform = platformAt(p, ++i, spec)
+  const passage = passingAt(view.passages, s)
+  if (passage) platform = passage.platform
   const station = s >= platform.marker - platform.rear && s <= platform.marker + platform.pad
+  const stop = passage?.stop ?? p.stops[i]
   const z = platform.marker - s
   let j = i
   if (i > 0 && s < (p.dist[i - 1] + p.dist[i] - spec.total) / 2) j--
-  const stopStructure = view.data.stops[p.stops[station ? i : j]][3]
+  const stopStructure = view.data.stops[station ? stop : p.stops[j]][3]
   const section = corridorAt(p, s + view.offset)
   const facility = trackSection(p, s + view.offset)
   const structure =
@@ -53,6 +57,8 @@ export function site(view, s) {
     hi = Math.max(0, ...tracks)
   return {
     station,
+    stop,
+    passage,
     i,
     structure,
     sky,
@@ -388,7 +394,7 @@ function platform(b, i, location, near) {
   const { view } = b,
     { sim } = view,
     { platform: pl, z, sky } = location
-  const id = sim.p.stops[location.i]
+  const id = location.stop
   const { edge, width, side, island } = pl
   const hall = concourse(pl, location.down, z),
     zone = hallSection(hall, z),
@@ -670,7 +676,7 @@ export function buildWorld(view, origin) {
       platform(b, i, location, near)
       const hall = concourse(location.platform, location.down, location.z)
       if (Math.abs(location.z - hall.start - 10) < 35)
-        halls.set(location.i + '/' + hall.start, [location, hall])
+        halls.set(location.stop + '/' + hall.start, [location, hall])
     } else if (!location.sky) tunnel(b, i, location, near)
     if (s > view.sim.p.dist.at(-1) + 10 && s <= view.sim.p.dist.at(-1) + 14)
       b.box(0, 0.62, 0, 2, 1.18, 1, 0x9c4832, 0.3)
@@ -678,7 +684,7 @@ export function buildWorld(view, origin) {
   for (const [loc, hall] of halls.values()) {
     b.group = loc.sky ? 2 : 1
     b.side = loc.platform.side
-    stairs(b, loc, wayfinding(view, view.sim.p.stops[loc.i], hall.exit?.[5]), hall)
+    stairs(b, loc, wayfinding(view, loc.stop, hall.exit?.[5]), hall)
     b.side = 1
   }
   if (

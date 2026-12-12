@@ -15,7 +15,7 @@ export const shading = `
   varying vec2 across;
   uniform float distanceAlong,daylight,platform,time,doorSide;
   uniform vec4 visitors[2];
-  uniform float halfWidth,platformSide,platformWidth,sunlight,carLength,doorPitch;
+  uniform float halfWidth,platformSide,platformEdge,platformWidth,sunlight,carLength,doorPitch;
   uniform vec3 upholstery;
   uniform vec3 sunAxis;
   uniform vec2 oppositeLamps;
@@ -160,7 +160,7 @@ export const shading = `
       vec4 v=visitors[i];
       if(v.z!=0.)beam+=headlight(vec3((x-v.y)*v.z,y,(z-distanceAlong+v.x)*v.z));
     }
-    float lightX=(halfWidth+.846)*platformSide;
+    float lightX=(platformEdge+.731)*platformSide;
     float lightFar=lightX+(platformWidth-1.54)*platformSide;
     vec3 R=reflect(-V,N);
     float facing=clamp(dot(V,N),0.,1.);
@@ -292,8 +292,8 @@ export const shading = `
       lighting=mix(tube,stopLight,station);
       lighting+=beam*(.35+.74*saturated(dot(N,normalize(vec3(sign(x)-x,1.56-y,-z)))))*vec3(3.4,2.63,1.66);
       if(!car&&station>.5){
-        float col=1.-.64*band(x-(halfWidth+2.235)*platformSide,.692)*band(seam,1.)*band(y-1.05,.59);
-        lighting*=col*(.71+.29*smoothstep(1.16,2.225,y))*(1.-.25*band(x-(halfWidth+platformWidth)*platformSide,.99));
+        float col=1.-.64*band(x-(platformEdge+2.12)*platformSide,.692)*band(seam,1.)*band(y-1.05,.59);
+        lighting*=col*(.71+.29*smoothstep(1.16,2.225,y))*(1.-.25*band(x-(platformEdge+platformWidth-.115)*platformSide,.99));
       }
       if(y<1.065 && car)lighting*=.52;
       if(y<.1)lighting*=.69;
@@ -307,7 +307,7 @@ export const shading = `
         float shade=mode==1.?.046+.954*visibility:1.;
         if(station>.5&&mode!=1.){
           float u=x*platformSide+(5.-y)*sun.x*platformSide/max(.14,sun.y);
-          float shadow=smoothstep(halfWidth-.7,halfWidth+.1,u)*(1.-smoothstep(halfWidth+platformWidth,halfWidth+platformWidth+.8,u));
+          float shadow=smoothstep(platformEdge-.815,platformEdge-.015,u)*(1.-smoothstep(platformEdge+platformWidth-.115,platformEdge+platformWidth+.685,u));
           shade*=1.-.81*shadow;
         }
         if(mode!=1.&&!car && y<1.1 && z>-.15)shade*=1.-.87*band(x+sun.x*(3.4-y),2.47);

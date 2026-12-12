@@ -291,7 +291,7 @@ export const motionVertex = packedVertex
     `
   varying vec3 ambient,air;
   varying float transmittance;
-  uniform float platformSide,platform,daylight;
+  uniform float platformSide,platformEdge,platform,daylight;
   uniform vec3 sunAxis,skyMix;
   uniform float sunlight;
   float mband(float v,float r){return max(0.,1.-abs(v)/r);}
@@ -305,7 +305,7 @@ export const motionVertex = packedVertex
     float outdoor=train ? daylight:step(1.5,properties.z);
     float pool=mband(mod(z-distanceAlong+8.,16.)-8.,4.61);
     float hemi=.48+.52*n.y;
-    float acrossLight=mband(x-(halfWidth+.85)*platformSide,4.87);
+    float acrossLight=mband(x-(platformEdge+.735)*platformSide,4.87);
     bool inside=properties.z==3.;
     if(inside){
       float amount=.55+.5*hemi+.081*mband(x,1.25);

@@ -1,3 +1,4 @@
+import { indexPassages } from './passing.js'
 import { point, color, clamp } from './network.js'
 import { vehicleSpec } from './operation.js'
 import { platformAt } from './railway.js'
@@ -61,14 +62,30 @@ export function connectInfrastructure(data) {
   for (const exit of survey.entrances) {
     for (const id of exit[3]) (nearby[id] ??= []).push(exit)
   }
-  const stations = platformIndex(data)
+  // Model disused platform faces on a running track without putting
+  // fictitious calls into service patterns, transfers or announcements.
+  const faces = data.patterns.slice()
+  for (const p of data.patterns)
+    for (const { stop, d, platform } of p.rail?.unused ?? []) {
+      if (!data.stops[stop]) continue
+      faces.push({
+        ...p,
+        count: 0,
+        stops: [stop],
+        dist: [d],
+        raised: [data.stops[stop][3] === 'Elevated'],
+        rail: { ...p.rail, platforms: [platform] },
+      })
+    }
+  const stations = platformIndex({ ...data, patterns: faces })
   data.attachAccess = (p) => {
     if (!p.rail) return
     const spec = vehicleSpec(p.line)
     p.rail.crossSections = p.stops.map((_, i) => crossSection(stations, survey, p, i, spec))
     p.rail.halls = p.stops.map((_, i) => stationHalls(p, i, spec, survey))
   }
-  data.patterns.forEach(data.attachAccess)
+  faces.forEach(data.attachAccess)
+  data.passingStops = indexPassages(stations)
 }
 
 function path(c, points) {

@@ -288,6 +288,30 @@ test('Both local platforms see the two Corona Yard leads between them at 111 St'
   }
 })
 
+test('Flushing-bound expresses pass local platforms on the shared deck, then fly over 111 St', async () => {
+  const { trackSection } = await import('../src/railway.js')
+  const express = data.byLine['7X'].find((r) => r.direction === 'N')
+  const stations = data.passingStops(express)
+  for (const id of ['711', '710', '709', '708', '706']) {
+    const match = stations.find((t) => t.stop === id)
+    assert.ok(match)
+    assert.equal(trackSection(express, match.d).track, 'M')
+    assert.ok(match.shift > 3.1 && match.shift < 5)
+    assert.ok(match.platform.section.faces.some((f) => f.hi < -3))
+  }
+  assert.ok(!stations.some((t) => t.stop === '705'))
+  // The two temporarily skipped local platforms are scenery even on
+  // local runs. Their unserved faces must have no scheduled departures.
+  const local = data.byLine['7'].find((r) => r.direction === 'N' && r.stops.includes('723'))
+  for (const id of ['713', '711']) {
+    assert.ok(!local.stops.includes(id))
+    const face = data.passingStops(local).find((x) => x.stop === id)
+    assert.ok(face && face.shift === 0)
+    assert.equal(face.route.count, 0)
+    assert.equal(data.patterns.includes(face.route), false)
+  }
+})
+
 test('Station finishes separate vintage mosaic, IND, deep arched and modern station designs', async () => {
   const { stationStyle } = await import('../src/scene/architecture.js')
   assert.ok(stationStyle(data, '723').vault > 3)
@@ -296,4 +320,59 @@ test('Station finishes separate vintage mosaic, IND, deep arched and modern stat
   assert.equal(stationStyle(data, 'D16').rows, 3)
   assert.equal(stationStyle(data, 'A25').rows, 0)
   assert.notEqual(stationStyle(data, 'D16').main, stationStyle(data, 'A27').main)
+})
+
+test('Express runs see skipped stations only along the same level and clear of the track', async () => {
+  const { passingAt } = await import('../src/passing.js')
+  const { trackSection } = await import('../src/railway.js')
+  let n = 0
+  const seen = new Set()
+  for (const p of data.patterns) {
+    const stations = data.passingStops(p)
+    assert.equal(stations, data.passingStops(p))
+    const clearance = vehicleSpec(p.line).width * 0.5
+    for (const record of stations) {
+      const { d, route, stop, platform } = record
+      seen.add(stop)
+      n++
+      assert.ok(!p.stops.includes(stop))
+      const ref = route.dist[route.stops.indexOf(stop)]
+      assert.equal(trackSection(p, d)?.level, trackSection(route, ref)?.level)
+      assert.equal(passingAt(stations, d), record)
+      for (const pos of p.dist) assert.equal(passingAt(stations, pos), undefined)
+      for (const target of [0, ...platform.section.tracks]) {
+        const offset = target * platform.side
+        const gap = 0.15
+        assert.ok(
+          offset <= platform.edge - clearance + gap ||
+            offset >= platform.edge + platform.width + clearance - gap,
+          p.shape + ' ' + stop + ' ' + offset,
+        )
+        for (const f of platform.section.faces)
+          assert.ok(
+            offset <= f.lo - clearance + gap || offset >= f.hi + clearance - gap,
+            p.shape + ' ' + stop + ' ' + offset + ' near ' + f.way,
+          )
+      }
+    }
+  }
+  assert.ok(n > 1500 && seen.size > 135)
+})
+
+test('A northbound 2 passes the local platform at Columbus Circle without calling', () => {
+  const t = run('2', 'N', '127', now, 'RED')
+  const p = t.p
+  const face = data.passingStops(p).find((t) => t.stop === '125')
+  assert.ok(face)
+  assert.equal(face.route.line, '1')
+  assert.ok(face.shift > 3.01)
+  const stops = p.stops.slice()
+  const local = run('1', 'N', '125', now, 'LOCAL')
+  const s = new Operation({ train: t, at: now, mode: 'ride' })
+  s.departures = { wall: now, trains: [local, t] }
+  const rows = stationDisplay(s, '125', now, face.route)
+  assert.equal(rows[0][0], '1')
+  assert.equal(rows[0][3], 'Live')
+  assert.deepEqual(s.p.stops, stops)
+  assert.ok(!s.p.stops.includes('125'))
 })

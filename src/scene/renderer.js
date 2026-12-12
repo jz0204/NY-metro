@@ -271,6 +271,8 @@ export class View {
     this.scene = new T.Scene()
     this.scene.background = new T.Color(0x0a0c11)
     this.sim = operation
+    this.passages = data.passingStops?.(operation.p) ?? []
+    this.localServices = new Map(this.passages.map((item) => [item.stop, item.route]))
     this.numbers = assignCars(data.survey?.inventory, operation.train, operation.spec)
     this.data = data
     this.offset = operation.p.rail ? operation.spec.total * 0.5 : 0
@@ -312,6 +314,7 @@ export class View {
         ),
       },
       platformSide: { value: 1 },
+      platformEdge: { value: operation.spec.width * 0.5 + 0.115 },
       platformWidth: { value: 5.2 },
       sunlight: { value: 1 },
       skyMix: { value: new T.Vector3(1, 0, 0) },
@@ -699,6 +702,7 @@ export class View {
     u.daylight.value = location.sky ? 1 : 0
     u.power.value = s.power / 5
     u.platformSide.value = location.platform.side
+    u.platformEdge.value = location.platform.edge
     u.platformWidth.value = location.platform.width
     const neighbor = location.platform.section?.faces[0]
     if (location.station && neighbor) {
