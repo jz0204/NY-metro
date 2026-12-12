@@ -1,5 +1,7 @@
 # MetroSim NYC
 
+**[Play MetroSim NYC in your browser](https://ny-metro.vercel.app/)**
+
 [![Watch the 54-second MetroSim NYC trailer](film/poster.jpg)](downloads/MetroSim-NYC-Trailer.mp4?raw=true)
 
 Follow New York subway trains on a live map, walk the platforms, ride in the passenger car or drive from the cab. All playable views are first-person. MetroSim runs in a browser with WebGL 2 and Web Audio. A recent desktop browser with hardware acceleration gives the best image and frame rate.
@@ -92,11 +94,11 @@ To regenerate the eight commuter models and their texture atlas, install `script
 
 ### Deploy from GitHub to Vercel
 
-In [Vercel](https://vercel.com/new), import the existing `jz0204/NY-metro` repository. If you already have a Vercel project for this game, connect it under **Settings → Git** instead. Give the Vercel GitHub app access to this private repository. Keep the root directory at the repository root and the production branch on `main`.
+The Vercel project `ny-metro` is connected to `jz0204/NY-metro`. Push changes to `main` to update [the live game](https://ny-metro.vercel.app/). Check **Deployments** for the commit SHA and **Ready** status. Other branches can have their own preview URLs.
 
 Vercel reads `vercel.json`, installs the locked dependencies and runs `npm run build:site`. Only `dist/site` is published. The browser requests live data directly from the MTA. No API keys or server functions are required. The standalone downloads and trailer remain on GitHub.
 
-After linking the project, push changes to `main` for production. Check **Deployments** for the commit SHA and **Ready** status. The Git integration also supports preview URLs for other branches.
+To deploy a fork, import your repository in [Vercel](https://vercel.com/new). Keep the root directory at the repository root. For an existing project, use **Settings → Git** to connect your repository.
 
 ## Traffic and fidelity
 
