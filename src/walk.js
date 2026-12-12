@@ -1,3 +1,4 @@
+import { openSpan } from './scene/architecture.js'
 import { clamp } from './network.js'
 import { platformAt } from './railway.js'
 
@@ -219,9 +220,9 @@ export class Walker {
       } else {
         const tile = Math.round((s.d - z) / 4),
           offset = Math.abs(s.d - z - tile * 4)
-        if (Math.abs(u - 2.12) < 0.44 && offset < 0.49) return
+        if (!openSpan(s.p.stops[s.stationIndex]) && Math.abs(u - 2.12) < 0.44 && offset < 0.49) return
         if (Math.abs(u - 2.8) < 0.515 && offset < 1.42 && tile % 5 === 3) return
-        if (Math.abs(u - 2.12) < 0.48 && offset < 0.52 && tile % 5 === 2) return
+        if (Math.abs(u - 2.12) < 0.48 && offset < 0.52 && tile % 5 === 2 && Math.abs(zz) > 13) return
       }
     }
     this.area = area

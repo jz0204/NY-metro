@@ -152,6 +152,9 @@ export function flatten(batch, shapes) {
         if (g > 7.5) {
           scaleU = Math.max(1, Math.round(Math.sqrt(sx) / 13))
           scaleV = Math.max(0.28, Math.sqrt(sy) / 13.1)
+        } else if (image === 'mat1') {
+          scaleV = Math.max(1, Math.sqrt(sy) / 1.17)
+          scaleU = Math.max(1, Math.round(Math.sqrt(Math.max(sz, sx)) / 0.994))
         } else if (image === 'skin2') scaleV = Math.max(1, Math.round(Math.sqrt(sz) / 2.9))
         else if ((image === 'skin3' || image === 'mat3') && sz > 9.61) steel = true
         const repeat = steel ? Math.max(1, Math.round(Math.sqrt(sz) / 2)) : 1

@@ -1,6 +1,6 @@
 import { carFrame, positionCars, poses, articulatedShader } from './articulation.js'
 import { flatten, packedVertex, motionVertex, motionFragment, Visibility } from './software'
-import { sash, crown, tube, seatPan } from './profiles'
+import { sash, crown, tube, seatPan, vaultProfile } from './profiles'
 import { shading, skyLight, Lens } from './lighting'
 import { CarReflections } from './reflection'
 import { corridorAt } from '../railway'
@@ -89,6 +89,11 @@ const vertex = `
     properties=surface.xyz;
     tint=instanceColor;
     texUV=uv;
+    #ifdef CERAMIC
+      vec3 boxSize=sqrt(scales);
+      float along=abs(normal.x)>.9?boxSize.z:boxSize.x;
+      texUV*=vec2(max(1.,floor(.5+along/.994)),max(1.,boxSize.y/1.17));
+    #endif
     #ifdef CAR_FLOOR
       texUV*=vec2(1.,max(1.,floor(.5+length(instanceMatrix[2].xyz)/2.9)));
     #endif
@@ -117,6 +122,9 @@ const geometries = {
   bench: seatPan(false),
   bucket: seatPan(true),
   crown: crown(),
+  vault: vaultProfile('shell'),
+  rib: vaultProfile('rib'),
+  tympanum: vaultProfile('end'),
   lining: tube(false),
   flange: tube(true),
   plane: new T.PlaneGeometry(),
@@ -237,6 +245,7 @@ export class View {
       rightGlass: { value: null },
       filmSize: { value: new T.Vector2() },
       otherLane: { value: -3.95 },
+      oppositeLamps: { value: new T.Vector2(0, 0) },
       fastMotion: { value: 0 },
       power: { value: 0 },
       doorSide: { value: 1 },
@@ -302,6 +311,7 @@ export class View {
     this.elapsed = 0
   }
   paint(name, w, h, draw) {
+    this.activeGraphics?.add(name)
     if (this.images.has(name)) return name
     const canvas = document.createElement('canvas')
     canvas.width = w
@@ -320,7 +330,7 @@ export class View {
         const texture = this.loader.load(asset('/img/' + (glass ? 'mat3' : image) + '.webp'), () => {
           this.dirty = true
         })
-        if (image.startsWith('block') || ['mat3', 'skin3', 'skin2'].includes(image))
+        if (image.startsWith('block') || ['mat1', 'mat3', 'skin3', 'skin2', 'mat0'].includes(image))
           texture.wrapS = texture.wrapT = T.RepeatWrapping
         texture.anisotropy = 4
         this.images.set(image, texture)
@@ -333,7 +343,7 @@ export class View {
         skin2: '.001',
         skin3: '.002',
         mat0: '.015',
-        mat1: '.007',
+        mat1: '.0028',
         mat2: '.008',
         mat3: '.002',
         tactile: '.008',
@@ -341,6 +351,7 @@ export class View {
       if (bump[image]) defines.BUMP = bump[image]
       if (image === 'skin3' || image === 'mat3') defines.STAINLESS = 1
       if (image === 'skin2') defines.CAR_FLOOR = 1
+      if (image === 'mat1') defines.CERAMIC = 1
       if (image.startsWith('block')) defines.FACADES = 1
       const mat = new T.ShaderMaterial({
         uniforms: { ...this.uniforms, image: { value: this.images.get(image) ?? null } },
@@ -508,7 +519,22 @@ export class View {
     if (this.section !== section) {
       this.section = section
       this.environment?.dispose()
+      this.activeGraphics = new Set()
       this.environment = buildWorld(this, section * span)
+      // A long run can pass dozens of platforms. Keep the signs used by the
+      // current world and release the CPU canvases and GPU copies behind it.
+      for (const key of this.worldGraphics ?? []) {
+        if (this.activeGraphics.has(key)) continue
+        this.images.get(key)?.dispose()
+        this.images.delete(key)
+        for (const map of [this.materials, this.runningMaterials]) {
+          map.get(key)?.dispose()
+          map.delete(key)
+        }
+        if (key.startsWith('countdown')) this.boards?.delete(key.slice(9))
+      }
+      this.worldGraphics = this.activeGraphics
+      this.activeGraphics = null
     }
     if (!s.paused) this.elapsed += dt * s.rate
     const time = this.elapsed
@@ -555,11 +581,18 @@ export class View {
     u.power.value = s.power / 5
     u.platformSide.value = location.platform.side
     u.platformWidth.value = location.platform.width
+    const neighbor = location.platform.section?.faces[0]
+    if (location.station && neighbor) {
+      const side = location.platform.side
+      u.oppositeLamps.value.set((neighbor.lo + 0.74) * side, (neighbor.hi - 0.74) * side)
+    } else u.oppositeLamps.value.set(0, 0)
     u.opposingActive.value = visibleTrain ? 1 : 0
     u.trainPresent.value = s.away ? 0 : 1
     u.doorSide.value = platform.side
     const lanes = corridorAt(s.p, s.opposing ?? d)?.[2]
-    u.otherLane.value = lanes?.findLast((x) => x < 0) ?? lanes?.[0] ?? -3.95
+    const matched =
+      location.station && s.opposingService ? location.platform.section?.matched[s.opposingService] : null
+    u.otherLane.value = matched ?? lanes?.findLast((x) => x < 0) ?? lanes?.[0] ?? -3.95
     u.platform.value = location.station ? 1 : 0
     this.sky.visible = location.sky
     this.sky.position.copy(camera.position)

@@ -1,3 +1,4 @@
+import { stationStyle, wallFinish, barrel } from './architecture'
 import { buildBlocks, groundLevel } from './city'
 import { Batch } from './renderer'
 import { corridorAt, platformAt, trackSection } from '../railway'
@@ -25,9 +26,9 @@ export function site(view, s) {
   const offsets = section?.[2]?.filter(
     (x) => Math.abs(x) < 15 && (!station || x * side < 0 || x * side >= edge + width + 1.08),
   )
-  const tracks = offsets ?? [-3.95]
+  const tracks = station && platform.section ? platform.section.tracks : (offsets ?? [-3.95])
   if (station && island && !tracks.some((x) => x * side > 0)) tracks.push(side * (width + 2 * edge))
-  if (!tracks.length && !section) tracks.push(-3.95)
+  if (!tracks.length && !section && !platform.section) tracks.push(-3.95)
   const lo = Math.min(0, ...tracks),
     hi = Math.max(0, ...tracks)
   return {
@@ -265,6 +266,56 @@ function stairs(b, loc, signs, r) {
     fixtures(b, x, ceiling - 0.274, 5.3, 3.4)
   }
 }
+// Other directional platforms are seen across the tracks through the windows
+// and from the occupied platform, with their own structural and light rows.
+function opposite(b, loc, i, face, style, sign, panels, near) {
+  const { lo, hi, left, right } = face
+  const w = hi - lo,
+    mid = (lo + hi) * 0.5
+  const post = left && right ? mid : left ? lo + Math.min(w * 0.61, 2.24) : hi - Math.min(w * 0.61, 2.24)
+  b.box(mid, 0.46, 0, w, 1.22, 4.05, concrete, 0.09, 0, 'mat2')
+  b.box(mid, 1.063, 0, w, 0.064, 4.034, 0xcfcfc9, 0.135, 0, 'mat2')
+  for (const [edge, dir, active] of [
+    [lo, 1, left],
+    [hi, -1, right],
+  ]) {
+    if (active) {
+      b.box(edge + dir * 0.26, 1.104, 0, 0.507, 0.036, 4.047, 0xffffff, 0.15, 0, 'tactile')
+      b.box(edge, 0.917, 0, 0.059, 0.33, 4.062, 0xaba59d, 0.165)
+      const x = edge + dir * 0.742
+      fixtures(b, x, 4.28, 0, 3.71)
+      if (i % 3 === 1) {
+        b.box(x, 3.922, 0, 0.083, 0.414, 3.072, 0xffffff, 0, 0.394, sign)
+        for (const side of [-1, 1]) b.pole(x, 4.17, side * 1.237, 0.033, 0.198)
+      }
+    } else if (loc.sky) {
+      b.box(edge, 1.814, 0, 0.123, 1.504, 4.034, 0x6a6c70, 0.236)
+      b.box(edge, 2.565, 0, 0.194, 0.104, 4.025, 0x757874, 0.366)
+    }
+  }
+  if (loc.sky) {
+    b.box(mid, 5.05, 0, w + 0.496, 0.154, 4.071, 0x5d6869, 0.4)
+    b.box(mid, 4.837, 0, w + 0.498, 0.256, 0.223, 0x385448, 0.416)
+  }
+  if (!style.vault) {
+    column(b, post, 2.92, 3.719, 0.321, style.steel)
+    b.box(post, 4.54, 0, 0.361, 0.381, 4.057, style.steel, 0.313)
+    if (i % 4 < 2)
+      b.box(post, 2.68, 0, 0.415, 0.226, 0.519, 0xffffff, 0, 0.392, stationSign(b.view, style.id, true))
+  }
+  if (!near) return
+  if (i % 8 === 3 && w > 3.4) {
+    const x = mid + (left ? 0.613 : -0.613)
+    b.box(x, 2.243, 0, 0.117, 1.84, 1.21, 0x17202a, 0.22)
+    b.box(x, 2.24, 0, 0.14, 1.716, 1.148, 0xffffff, 0, 0.4, panels.art)
+  } else if (i % 5 === 1 && w > 3.29) {
+    const d = right ? -1 : 1,
+      x = mid + d * 0.742
+    b.box(x, 1.542, 0, 0.512, 0.151, 2.12, 0x8b6046, 0.143)
+    b.box(x + d * 0.24, 1.81, 0, 0.092, 0.482, 2.108, 0x97644a, 0.151)
+    for (const j of [-0.82, 0.82]) b.box(x, 1.296, j, 0.38, 0.378, 0.102, steel, 0.494)
+  }
+}
 function platform(b, i, location, near) {
   const { view } = b,
     { sim } = view,
@@ -277,9 +328,8 @@ function platform(b, i, location, near) {
   const wall = edge + width,
     x = edge + 2.12,
     mid = edge + width * 0.5
-  const info = view.data.stationInfo?.[id]
-  const hash = [...id].reduce((n, c) => n * 5 + c.charCodeAt(0), 0)
-  const tone = [0x256356, 0x245984, 0x823432, 0x65543b, 0x364650, 0x284438][hash % 6]
+  const appearance = stationStyle(view.data, id)
+  const tone = appearance.steel
   const sign = stationSign(view, id),
     panels = wayfinding(view, id)
   const steelSkin = tone === 0x256356 || tone === 0x284438 ? 'skin1' : ''
@@ -303,19 +353,16 @@ function platform(b, i, location, near) {
     b.box(wall - 0.55, 1.104, 0, 0.046, 0.016, 4.03, 0xe0d4ba)
     b.box(wall - 0.01, 0.89, 0, 0.05, 0.31, 4.03, 0xb4a796, 0.13)
   }
-  const far = Math.min(0, ...location.tracks.map((t) => side * t)) - 2.71
-  const outer = island
-    ? Math.max(wall + 4.3, Math.max(0, ...location.tracks.map((t) => side * t)) + 2.8)
-    : wall
+  const far = pl.section?.far ?? Math.min(0, ...location.tracks.map((t) => side * t)) - 2.71
+  const outer =
+    pl.section?.outer ??
+    (island ? Math.max(wall + 4.3, Math.max(0, ...location.tracks.map((t) => side * t)) + 2.8) : wall)
+  for (const face of pl.section?.faces ?? []) opposite(b, location, i, face, appearance, sign, panels, near)
   if (!sky) {
     for (const sideWall of [outer, far]) {
-      b.box(sideWall, 2.31, 0, 0.24, 5.21, 4.085, 0xf4efed, 0.19, 0, 'mat1')
-      b.box(sideWall, 3.53, 0, 0.294, 0.24, 4.049, tone, 0.17)
-      b.box(sideWall, 3.27, 0, 0.29, 0.045, 4.04, tone, 0.15)
-      b.box(sideWall, 3.688, 0, 0.29, 0.037, 4.04, 0x464845, 0.28)
-      b.box(sideWall, 1.23, 0, 0.289, 0.295, 4.04, 0x463f3b, 0.12)
+      wallFinish(b, appearance, i, sideWall)
       if (i % 4 === 0) b.box(sideWall, 2.613, 0, 0.435, 0.5, 3.54, 0xffffff, 0, 0.32, sign)
-      if (Math.abs(i) % 4 === 1 && info?.[0] !== 'IND')
+      if (Math.abs(i) % 4 === 1 && appearance.tablet)
         b.box(sideWall, 2.42, 0, 0.39, 0.511, 3.17, 0xffffff, 0.08, 0.11, panels.mosaic)
       if (Math.abs(i) % 4 === 2) {
         b.box(sideWall, 2.314, 0, 0.352, 1.82, 1.233, 0x1b1a19, 0.66)
@@ -328,14 +375,20 @@ function platform(b, i, location, near) {
       b.box((x0 + x1) * 0.5, 4.79, 0, x1 - x0, 0.3, 0.21, 0x646467, 0.48)
       b.box((x0 + x1) * 0.5, 4.62, 0, x1 - x0, 0.07, 0.33, steel, 0.5)
     }
-    if (stair) {
-      cover(far, edge + hall.center - hall.half)
-      cover(edge + hall.center + hall.half, outer)
-    } else cover(far, outer)
-    b.box(-0.93, 4.688, 0, 0.31, 0.32, 4.08, steel, 0.39)
-    for (const offset of location.tracks) {
-      const t = offset * side
-      if (t < -3.55 && t > -5.6) column(b, t * 0.5, 2.15, 4.89, 0.32, 0x46484a)
+    if (!barrel(b, appearance, i, location, far, outer, hall, zone, near)) {
+      if (stair) {
+        cover(far, edge + hall.center - hall.half)
+        cover(edge + hall.center + hall.half, outer)
+      } else cover(far, outer)
+      b.box(-0.93, 4.688, 0, 0.31, 0.32, 4.08, steel, 0.39)
+    }
+    if (!appearance.vault) {
+      const centerLines = [0, ...location.tracks].sort((a, b) => a - b)
+      for (let k = 1; k < centerLines.length; k++) {
+        const d = centerLines[k] - centerLines[k - 1]
+        if (d > 3.55 && d < 5.6)
+          column(b, side * (centerLines[k] + centerLines[k - 1]) * 0.5, 2.15, 4.89, 0.32, 0x46484a)
+      }
     }
     fixtures(b, far + 1.05, 4.48, 0, 2.75)
     if (island) fixtures(b, outer - 1.13, 4.48, 0, 2.78)
@@ -362,21 +415,26 @@ function platform(b, i, location, near) {
   fixtures(b, edge + 0.73, 4.31, 0, 3.83)
   if (!zone && width > 4.4) fixtures(b, wall - 0.81, 4.295, 0, 3.69)
   if (!zone) {
-    column(b, x, 2.93, 3.74, 0.34, tone)
-    b.box(x, 4.56, 0, 0.37, 0.39, 4.037, tone, 0.31)
-    if (near) {
-      if (steelSkin) b.box(x - 0.142, 2.91, 0, 0.016, 3.23, 0.414, 0xffffff, 0.27, 0, steelSkin)
-      for (let k = 0; k < 8; k++)
-        for (const side of [-1, 1])
-          b.add('dot', x - 0.146, 1.464 + k * 0.416, 0.159 * side, 0.044, 0.046, 0.046, 0x878881, 0.83)
+    if (!appearance.vault) {
+      column(b, x, 2.93, 3.74, 0.34, tone)
+      b.box(x, 4.56, 0, 0.37, 0.39, 4.037, tone, 0.31)
+      if (near) {
+        if (steelSkin) b.box(x - 0.142, 2.91, 0, 0.016, 3.23, 0.414, 0xffffff, 0.27, 0, steelSkin)
+        for (let k = 0; k < 8; k++)
+          for (const side of [-1, 1])
+            b.add('dot', x - 0.146, 1.464 + k * 0.416, 0.159 * side, 0.044, 0.046, 0.046, 0x878881, 0.83)
+      }
+    } else if (i % 6 === 1 || i % 9 === 5 || i % 6 === 4) {
+      b.box(mid, 4.42, 0, width - 1.42, 0.124, 0.089, 0x666e71, 0.57)
     }
     if (i % 3 === 0) {
       b.box(edge + 0.91, 3.885, 0, 0.085, 0.449, 3.2, 0xffffff, 0, 0.46, sign)
       for (const side of [-1, 1]) b.pole(edge + 0.912, 4.229, 1.27 * side, 0.031, 0.39)
     }
-    if (i % 5 !== 2 || Math.abs(z) <= 13)
+    if (!appearance.vault && (i % 5 !== 2 || Math.abs(z) <= 13))
       b.box(x, 2.69, 0, 0.412, 0.204, 0.445, 0xffffff, 0, 0.443, stationSign(view, id, true))
-    if (i % 6 === 1)
+    if (i % 6 === 1 && Math.abs(z - hall.start) > 10) {
+      for (const side of [-1, 1]) b.pole(edge + width * 0.61 + side * 0.866, 4.136, 0, 0.034, 0.61)
       b.box(
         edge + width * 0.61,
         3.649,
@@ -389,6 +447,7 @@ function platform(b, i, location, near) {
         0.5,
         panels.transfer,
       )
+    }
     if ((i % 6 === 4 && Math.abs(z) > 14) || Math.abs(z - 15) < 1.9) {
       b.box(edge + 1.15, 3.637, 0, 2.19, 0.505, 0.14, 0x101216, 0.45)
       b.box(edge + 1.15, 3.638, 0, 2.1, 0.458, 0.153, 0xffffff, 0, 0.89, panels.board)
@@ -405,7 +464,8 @@ function platform(b, i, location, near) {
       b.box(x, 2.203, 0, 0.504, 1.82, 0.325, 0x536368, 0.21, 0, 'skin3')
       b.box(x, 2.196, 0, 0.444, 1.76, 0.35, 0xffffff, 0, 0.58, panels.art)
     }
-    if (i % 9 === 5) {
+    if (i % 9 === 5 && i % 6 !== 1 && i % 6 !== 4) {
+      for (const side of [-1, 1]) b.pole(edge + 1.17 + side * 0.828, 4.121, 0, 0.038, 0.59)
       b.box(edge + 1.17, 3.727, 0, 2.38, 0.44, 0.115, 0xffffff, 0, 0.55, panels.dir)
     }
   }
@@ -466,19 +526,23 @@ function city(b, i, location) {
     if (location.structure === 'Open Cut') b.box(x * 1.8, 1, 0, 0.4, 4, 4.02, 0xb0aaaa, 0.02, 0, 'mat0')
   }
   const level = groundLevel(location.structure)
-  const start = location.station
+  let start = location.station
     ? Math.min(
         location.lo - 2.1,
         location.platform.side < 0 ? -location.platform.width - location.platform.edge : -2.1,
       )
     : location.lo - 2.25
-  const end = location.station
+  let end = location.station
     ? Math.max(
         location.hi + 2.1,
         location.platform.side > 0 ? location.platform.width + location.platform.edge : 2.1,
       )
     : location.hi + 2.25
   const pl = location.platform
+  if (location.station && pl.section) {
+    start = Math.min(start, pl.side > 0 ? pl.section.far : -pl.section.outer)
+    end = Math.max(end, pl.side > 0 ? pl.section.outer : -pl.section.far)
+  }
   const stair = location.station && location.down ? concourse(pl, true, location.z) : null
   const opening = stair && location.z > stair.start && location.z < stair.end
   const covered = stair && hallSection(stair, location.z)

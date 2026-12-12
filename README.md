@@ -68,6 +68,7 @@ This independent project is for simulation. Consult the [MTA](https://www.mta.in
 - [MTA Subway Track Line Reference System](https://data.ny.gov/d/dyuj-5if7) supplies 1,857 track geometries, split into 1,919 pieces. The game applies small horizontal adjustments to closely matching route segments. Staten Island uses OpenStreetMap tracks.
 - [Station entrances and exits](https://data.ny.gov/d/i9wp-a4ja) and the [MTA fleet roster](https://data.ny.gov/d/kir5-i9xt) supply map markers and in-service car numbers.
 - [MTA realtime feeds](https://api.mta.info/) supply vehicle and trip updates.
+- The station reconstruction uses mapped platform levels and the alignments of neighboring services to position other platforms across the tracks. Selected deep stations have curved vaulted roofs. The historic IND band colors and row counts are based on [New York City Subway tiles](https://en.wikipedia.org/wiki/New_York_City_Subway_tiles#IND_tiles) and the [NYC Subway IND color guide](https://www.nycsubway.org/wiki/IND_Station_Tile_Colors). The color swatches, tesserae, vault dimensions and ornamentation are approximations.
 - [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [BBBike](https://download.bbbike.org/osm/bbbike/NewYork/) and [OpenFreeMap](https://openfreemap.org/) supply tracks, building outlines, streets and shorelines. See [map data and licensing](public/map-data.md).
 - Announcements are rendered offline using [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) with synthetic voices. The game includes no official MTA recordings.
 

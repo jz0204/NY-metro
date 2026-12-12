@@ -2,6 +2,7 @@ import { point, color, clamp } from './network.js'
 import { vehicleSpec } from './operation.js'
 import { platformAt } from './railway.js'
 import { makeHall } from './walk.js'
+import { platformIndex, crossSection } from './crossSections.js'
 
 // Station geometry is local to the stopping marker. Match the direction
 // of the actual train at the stop, including the reversed return route.
@@ -60,9 +61,11 @@ export function connectInfrastructure(data) {
   for (const exit of survey.entrances) {
     for (const id of exit[3]) (nearby[id] ??= []).push(exit)
   }
+  const stations = platformIndex(data)
   data.attachAccess = (p) => {
     if (!p.rail) return
     const spec = vehicleSpec(p.line)
+    p.rail.crossSections = p.stops.map((_, i) => crossSection(stations, survey, p, i, spec))
     p.rail.halls = p.stops.map((_, i) => stationHalls(p, i, spec, survey))
   }
   data.patterns.forEach(data.attachAccess)

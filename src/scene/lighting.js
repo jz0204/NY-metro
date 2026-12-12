@@ -11,6 +11,7 @@ export const shading = `
   uniform float halfWidth,platformSide,platformWidth,opposingActive,sunlight,carLength,doorPitch;
   uniform vec3 upholstery;
   uniform vec3 sunAxis;
+  uniform vec2 oppositeLamps;
   uniform sampler2D image;
   uniform float mirrorSide,interiorGlass,door,trainPresent;
   #ifdef GLASS
@@ -85,6 +86,15 @@ export const shading = `
     vec3 paint=vec3(1.);
     #if defined(PAINT)||defined(GLASS)
       paint=texture2D(image,texUV).rgb;
+      #ifdef CERAMIC
+        // The glaze stays pale with darker recessed mortar. Vary the grime
+        // across the length of the wall independently of the repeating tiles.
+        vec2 at=vec2(coord.z-distanceAlong,coord.y);
+        float grime=.77+.11*sin(at.x*1.13)+.12*sin(at.x*.36+at.y*1.26);
+        float dirt=1.-smoothstep(1.05,2.07,coord.y);
+        paint=mix(paint,vec3(.925,.941,.944),.32*smoothstep(.18,.63,paint.r));
+        paint*=1.-.083*grime-dirt*(.15+.25*grime);
+      #endif
       base*=paint;
     #endif
     float grain=dot(paint,vec3(.299,.587,.114));
@@ -93,6 +103,9 @@ export const shading = `
     #endif
     float x=coord.x,y=coord.y,z=coord.z;
     float metal=properties.x,glow=properties.y,g=properties.z;
+    #ifdef CERAMIC
+      metal*=smoothstep(.225,.71,grain);
+    #endif
     float station=step(.5,g), outdoor=step(1.5,g);
     bool car=g>2.5, inside=g==3.;
     if(car){station=platform;outdoor=daylight;}
@@ -199,6 +212,10 @@ export const shading = `
         .7*lineLight(N,coord,lightFar,4.19)+
         .61*lineLight(N,coord,-platformSide*3.2,4.42));
       if(y>4.81 || (y<.02 && abs(x)>halfWidth+1.))stopLight=max(stopLight,vec3(.74,.78,.8)*(.49+.5*hemi));
+      if(oppositeLamps.x!=0. && station>.01){
+        float fill=lineLight(N,coord,oppositeLamps.x,4.18)+lineLight(N,coord,oppositeLamps.y,4.18);
+        stopLight+=vec3(.74,.837,.88)*stripe*fill;
+      }
       if(car){
         stopLight+=vec3(.105,.13,.17)*(.79+.21*cos(lampZ*1.57));
         tube+=vec3(.024,.032,.05);

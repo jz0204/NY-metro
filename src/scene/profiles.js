@@ -234,3 +234,59 @@ export function seatPan(bucket) {
   geometry.setIndex(indices)
   return geometry
 }
+
+// Half-ellipse, with inward normals for the soffit. Separate return faces on
+// the ribs keep the lip visible from both directions down the platform.
+export function vaultProfile(kind) {
+  const n = 32,
+    positions = [],
+    normals = [],
+    uv = []
+  const add = (p, normal, u, v) => {
+    positions.push(...p)
+    normals.push(...normal)
+    uv.push(u, v)
+  }
+  const thickness = kind === 'rib' ? 0.052 : 0
+  for (let k = 0; k < n; k++) {
+    const row = (j) => {
+      const a = (j / n - 0.5) * Math.PI,
+        x = 0.5 * Math.sin(a),
+        y = Math.cos(a)
+      const p = [x, y - 0.5],
+        q = [x * (1 - thickness * 0.48), y * (1 - thickness) - 0.5]
+      return { p, q, normal: [-2 * Math.sin(a), -Math.cos(a), 0], u: (j * 3) / n }
+    }
+    const a = row(k),
+      b = row(k + 1)
+    if (kind !== 'end') {
+      for (const [r, t] of [
+        [a, 0],
+        [b, 0],
+        [b, 1],
+        [a, 0],
+        [b, 1],
+        [a, 1],
+      ]) {
+        add([...r.q, t - 0.5], r.normal, r.u, t)
+      }
+    }
+    for (const z of [-0.5, 0.5]) {
+      const topA = a.p,
+        topB = b.p
+      const bottomA = kind === 'end' ? [0, -0.5] : a.q
+      const bottomB = kind === 'end' ? [0, -0.5] : b.q
+      if (kind === 'shell') continue
+      const order = [topA, bottomA, topB]
+      if (kind === 'rib') order.push(topB, bottomA, bottomB)
+      if (z < 0) order.reverse()
+      for (const p of order) add([...p, z], [0, 0, z * 2], p[0] + 0.5, p[1] + 0.5)
+    }
+  }
+  const g = new BufferGeometry()
+  g.type = 'Vault' + kind
+  g.setAttribute('position', new Float32BufferAttribute(positions, 3))
+  g.setAttribute('normal', new Float32BufferAttribute(normals, 3))
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+  return g
+}

@@ -208,3 +208,57 @@ test('Hall entrances line up with ceiling openings, fit each platform and lead t
   }
   assert.ok(matched > 700 && multiple > 1000)
 })
+
+test('Parallel service platforms share a structure only when they run on the same level', () => {
+  function cross(line, id, dir = 'N') {
+    const route = data.byLine[line].find((p) => p.stops.includes(id) && p.direction === dir)
+    return route.rail.crossSections[route.stops.indexOf(id)]
+  }
+  for (const [line, stop] of [
+    ['D', 'D16'],
+    ['A', 'A31'],
+    ['1', '127'],
+    ['4', '631'],
+  ]) {
+    const layout = cross(line, stop)
+    assert.equal(layout.faces.length, 1)
+    assert.ok(layout.faces[0].left && layout.faces[0].right)
+    assert.equal(layout.tracks.length, 3)
+    assert.ok(layout.matched[line + '/S'])
+  }
+  assert.equal(cross('7', '718').faces.length, 0)
+  assert.equal(cross('7', '723').faces.length, 0)
+  assert.equal(cross('7', '721').faces.length, 1)
+  assert.equal(cross('7', '721').island, false)
+})
+
+test('All station cross sections preserve track clearances and keep neighboring platforms disjoint', () => {
+  for (const p of data.patterns) {
+    const spec = vehicleSpec(p.line)
+    for (const [i, layout] of p.rail.crossSections.entries()) {
+      const [side] = p.rail.platforms[i]
+      const { far, outer, tracks, faces } = layout
+      for (const f of faces) {
+        assert.ok(f.hi > f.lo && f.lo >= far - 0.01 && f.hi <= outer + 0.01)
+        for (const x of [0, ...tracks]) {
+          const a = x * side
+          assert.ok(
+            a + spec.width / 2 < f.lo || a - spec.width / 2 > f.hi,
+            p.line + ' ' + p.stops[i] + ' lane ' + x,
+          )
+        }
+        for (const o of faces) if (o !== f) assert.ok(o.hi < f.lo || o.lo > f.hi)
+      }
+    }
+  }
+})
+
+test('Station finishes separate vintage mosaic, IND, deep arched and modern station designs', async () => {
+  const { stationStyle } = await import('../src/scene/architecture.js')
+  assert.ok(stationStyle(data, '723').vault > 3)
+  assert.ok(stationStyle(data, '726').contemporary)
+  assert.ok(stationStyle(data, '127').ceramic)
+  assert.equal(stationStyle(data, 'D16').rows, 3)
+  assert.equal(stationStyle(data, 'A25').rows, 0)
+  assert.notEqual(stationStyle(data, 'D16').main, stationStyle(data, 'A27').main)
+})

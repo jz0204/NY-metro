@@ -1,3 +1,4 @@
+import { stationStyle } from './architecture'
 import { color, bullet, ink, mph, vintage } from '../network'
 import { stationDisplay } from '../connections'
 
@@ -388,7 +389,23 @@ export function wayfinding(view, id, street) {
     }
   })
   const mosaic = view.paint('mosaic' + id, 1840, 286, (c, w, h) => {
-    const tone = info?.[0] === 'IND' ? '#253d46' : '#233141'
+    const style = stationStyle(view.data, id)
+    const tone = style.classic ? '#181c1d' : '#233141'
+    if (style.classic) {
+      const color = '#' + style.main.toString(16).padStart(6, '0')
+      fill(c, 0, 0, w, h, color)
+      fill(c, 24, 23, w - 48, h - 46, tone)
+      text(c, name.replaceAll('-', ' – ').toUpperCase(), w * 0.5, h * 0.54, 134, '#f1eee3', 'center', w - 138)
+      for (let y = 0; y < h; y += 24)
+        for (let x = 0; x < w; x += 24) {
+          c.fillStyle = 'rgba(65,71,79,' + (0.08 + 0.19 * Math.cos(13 * x + 28 * y) ** 4) + ')'
+          c.fillRect(x, y, 23, 23)
+          c.strokeStyle = '#07070777'
+          c.lineWidth = 1.3
+          c.strokeRect(x, y, 24, 24)
+        }
+      return
+    }
     fill(c, 0, 0, w, h, tone)
     for (let i = 0; i < 18; i++) {
       c.strokeStyle = ['#dfcf9b', '#d6cab7', '#566c6a', '#1c3935'][Math.floor(i / 5)]

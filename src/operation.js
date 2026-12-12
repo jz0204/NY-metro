@@ -102,6 +102,7 @@ export class Operation {
   // adjacent track only where both stopping patterns share the same corridor.
   encounter() {
     this.opposing = null
+    this.opposingService = null
     for (const train of this.traffic) {
       if (this.clock > train.times.at(-1)) continue
       const { i, d } = stateAt(train, this.clock)
@@ -115,6 +116,7 @@ export class Operation {
       const at = this.p.dist[a] - ((d - p.dist[i - 1]) * shared) / distance
       if (at > this.d - this.spec.total - 30 && at < this.d + this.spec.total + 140) {
         this.opposing = at
+        this.opposingService = p.line + '/' + p.direction
         break
       }
     }
