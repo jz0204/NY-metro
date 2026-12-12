@@ -1,3 +1,4 @@
+import { carFrame, articulatedShader } from './articulation.js'
 import {
   BufferGeometry,
   BufferAttribute,
@@ -19,6 +20,7 @@ const rods = {
   dot: new SphereGeometry(0.5, 6, 4),
 }
 export const packedVertex = `
+  ${articulatedShader}
   attribute vec4 surface;
   attribute vec4 frameData;
   attribute vec3 shade;
@@ -45,8 +47,8 @@ export const packedVertex = `
         p.yz=pivot+rot*(p.yz-pivot);
         n.yz=rot*n.yz;
       }else if(p.x*doorSide>0.)p.z+=surface.w*door;
-      float s=(1024.-p.z)*.25;
-      vec4 f=mix(frame(int(s)),frame(int(s)+1),fract(s));
+      float local=passing?-p.z-opposing:p.z+distanceAlong;
+      vec4 f=carPose(frameData.x,local,passing);
       across=normalize(f.zw);
       world=vec3(f.x+p.x*across.x,p.y,f.y+p.x*across.y);
     }else{
@@ -167,7 +169,7 @@ export function flatten(batch, shapes) {
           pos[p] = still ? t[0] : a
           pos[p + 1] = b
           pos[p + 2] = still ? t[1] : d
-          frame[q] = a
+          frame[q] = still ? a : pz
           frame[q + 1] = d
           frame[q + 2] = still ? t[2] : 1
           frame[q + 3] = still ? t[3] : 0
@@ -215,9 +217,8 @@ export class Visibility {
     camera.updateMatrixWorld()
     this.viewport.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.frustum.setFromProjectionMatrix(this.viewport)
-    this.frames = uniforms.track.value.image.data
-    this.d = uniforms.distanceAlong.value
-    this.other = uniforms.opposing.value
+    this.frames = uniforms.carriage.value
+    this.spec = view.sim.spec
     this.lane = uniforms.otherLane.value
     this.eye = camera.position
     this.skip = view.renderer.getPixelRatio() < 0.7 ? 0.00245 : 0.00083
@@ -239,13 +240,11 @@ export class Visibility {
         const r = b[i + 3],
           group = b[i + 4]
         if (group > 2.5 && group < 7.5) {
-          if (group > 4.5) {
-            x = this.lane - x
-            z = -this.other - z
-          } else z -= this.d
-          project(frames, x, z, t)
-          x = t[0]
-          z = t[1]
+          const passing = group > 4.5
+          if (passing) x = this.lane - x
+          carFrame(frames, this.spec, z, t, passing)
+          z = t[1] + x * t[3]
+          x = t[0] + x * t[2]
         }
         const dx = x - eye.x,
           dy = y - eye.y,
@@ -300,7 +299,9 @@ export const motionVertex = packedVertex
     bool inside=properties.z==3.;
     if(inside){
       float amount=.55+.5*hemi+.081*mband(x,1.25);
-      if(y<1.48)amount*=.58;
+      if(y<1.48)amount*=.47;
+      if(properties.x>.75)amount*=.39;
+      if(properties.y<-.5)amount*=1.01-.28*mband(y-1.66,.174)*mband(abs(x)-halfWidth+.206,.26);
       if(z<1.55)amount*=.42+.32*station;
       ambient=vec3(.931,.979,1.)*amount;
     }else{
@@ -350,7 +351,8 @@ export const motionFragment = `
     #endif
     vec3 c=base*base;
     float emit=properties.y;
-    vec3 col=c*ambient+vec3(.681,.841,1.)*shine*properties.x;
+    if(properties.z==3.&&properties.x>.76)shine+=.38*max(.0,1.-abs(r-.587)*4.2)+.21*max(.0,1.-abs(r+.07)*10.);
+    vec3 col=c*ambient+vec3(.701,.84,.972)*shine*properties.x;
     if(emit>.001)col=mix(col,c*(emit>=1.?3.1:1.07),min(emit,1.));
     col=mix(air,col,transmittance);
     col=max(vec3(.0011),col*.813+vec3(-.003,.001,.006));

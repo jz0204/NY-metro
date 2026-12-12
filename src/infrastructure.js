@@ -196,18 +196,61 @@ export function assignCars(inventory, train, spec) {
   let seed = 1
   for (const a of train.id) seed = (Math.imul(seed, 31) + a.charCodeAt(0)) >>> 0
   if (stock.length < spec.cars) {
-    const first = (fallback[spec.model] ?? 7000) + spec.cars * (seed % 5)
+    const first = (fallback[spec.model] ?? 7000) + spec.cars * (seed % (spec.model === 'R211S' ? 15 : 5))
     return Array.from({ length: spec.cars }, (_, i) => first + i)
   }
-  let starts = [],
-    leads = []
-  for (let i = 0; i <= stock.length - spec.cars; i++) {
-    if (rows[i] & 1) {
-      leads.push(i)
-      if (stock[i + spec.cars - 1] - stock[i] === spec.cars - 1) starts.push(i)
+  const available = new Set(stock)
+  const lead = new Set(rows.filter((n) => n & 1).map((n) => n >> 1))
+  const sequence = (n, len) => Array.from({ length: len }, (_, i) => n + i)
+  const complete = (group) => group.every((n) => available.has(n))
+  const orient = (group) => (train.p?.direction === 'S' ? [...group].reverse() : group)
+  const pick = (groups) => orient(groups[seed % groups.length])
+  const { model, cars } = spec
+  if (model === 'R188') {
+    // Five- and six-car units. A converted R142A set takes a new C car
+    // between the last B car and A1. Factory-built sets run consecutively.
+    const sets = []
+    for (let base = 7211; base <= 7581; base += 10) {
+      const numbers = sequence(base, 10)
+      numbers.splice(9, 0, 7899 + (base - 7211) / 10)
+      if (complete(numbers)) sets.push(numbers)
+    }
+    for (let base = 7811; base < 7899; base += 11) {
+      const numbers = sequence(base, 11)
+      if (complete(numbers)) sets.push(numbers)
+    }
+    if (sets.length) return pick(sets)
+  }
+  if ((model === 'R62A' && cars === 6) || (model === 'R68' && cars === 2)) {
+    // The short shuttles use single cars with their own cabs.
+    const singles = stock.filter((n) =>
+      model === 'R62A' ? n >= 1901 && n <= 1965 && !lead.has(n) : n >= 2916,
+    )
+    if (singles.length >= cars) {
+      const start = seed % singles.length
+      return orient([...singles, ...singles].slice(start, start + cars))
     }
   }
-  const choices = starts.length ? starts : leads
-  const i = choices[seed % choices.length] ?? 0
-  return stock.slice(i, i + spec.cars)
+  // Numbered units with an A car at each end. Keep four-car R160 and
+  // R179 units separate from the five-car variants of those classes.
+  const size = cars % 5 === 0 ? 5 : 4
+  const units = []
+  for (const a of stock) {
+    let unit = sequence(a, size)
+    if (model === 'R68A') unit = [a + 1, a, a + 2, a + 3]
+    else if (model === 'R68' || model === 'R46') unit = [a, a + 1, a + 3, a + 2]
+    if (!complete(unit) || !lead.has(unit[0]) || !lead.has(unit.at(-1))) continue
+    if (unit.slice(1, -1).some((n) => lead.has(n))) continue
+    if (units.length && Math.max(...units.at(-1)) >= a) continue
+    units.push(unit)
+  }
+  if (cars === size && units.length) return pick(units)
+  if (cars === size * 2 && units.length > 1) {
+    const first = seed % units.length
+    const next = (first + 1 + ((seed >>> 10) % (units.length - 1))) % units.length
+    return orient([...units[first], ...units[next]])
+  }
+  // Keep incomplete or future roster releases playable.
+  const start = seed % (stock.length - cars + 1)
+  return orient(stock.slice(start, start + cars))
 }

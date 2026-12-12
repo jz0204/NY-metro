@@ -110,3 +110,66 @@ test('A departure board separates the held run, live estimates, opposite platfor
   service.updateTraffic([own, opposite, later], now)
   assert.equal(service.report, null)
 })
+
+import { carFrame, maxCars, positionCars, poses } from '../src/scene/articulation.js'
+
+test('Each car rotates around its own bogies without stretching its passenger compartment', () => {
+  const buf = poses()
+  const spec = vehicleSpec('7')
+  const centre = p.dist[p.stops.indexOf('723')] + 1890
+  positionCars(buf, p, spec, centre)
+  const forward = buf.slice(0, 4 * maxCars)
+  positionCars(buf, p, spec, centre, true)
+  assert.deepEqual(buf.slice(0, 4 * maxCars), forward)
+  for (let i = 0; i < spec.cars; i++) {
+    const near = carFrame(buf, spec, i * spec.length + 0.12)
+    const far = carFrame(buf, spec, (i + 1) * spec.length - 0.12)
+    const other = carFrame(buf, spec, (spec.cars - i) * spec.length - 0.12, [], true)
+    assert.ok(Math.abs(Math.hypot(near[2], near[3]) - 1) < 1e-6)
+    assert.ok(Math.abs(Math.hypot(near[0] - far[0], near[1] - far[1]) - spec.length + 0.24) < 1e-5)
+    assert.equal(near[2], far[2])
+    assert.equal(near[3], far[3])
+    assert.ok(Math.hypot(near[0] - other[0], near[1] - other[1]) < 0.001)
+  }
+  assert.notEqual(forward[2], forward.at(-2))
+})
+
+test('Car centres follow the directional alignment and reverse consists meet at the right end', () => {
+  for (const line of order) {
+    const spec = vehicleSpec(line)
+    assert.ok(spec.cars <= maxCars)
+    const track = data.byLine[line][0],
+      buf = poses()
+    for (const dist of [0, 0.432 * track.dist.at(-1), track.dist.at(-1)]) {
+      positionCars(buf, track, spec, dist)
+      positionCars(buf, track, spec, dist + spec.total, true)
+      const nose = carFrame(buf, spec, 0.07)
+      const opposite = carFrame(buf, spec, 0.07, [], true)
+      for (const v of buf) assert.ok(Number.isFinite(v))
+      // Bogies on either side of a bend can point slightly different ways.
+      const [x, y] = point(track, dist + spec.total / 2)
+      for (const [a, b] of [nose, opposite]) {
+        assert.ok(Math.hypot(x * 1.81 - a, y * 1.81 - b) < 2.87, line)
+      }
+    }
+  }
+})
+
+test('Paired units end in cab cars and match the car grouping for each service', () => {
+  const leads = (spec) => new Set(survey.inventory[spec.model].filter((n) => n & 1).map((n) => n >> 1))
+  for (const line of order.filter((l) => !['SI', 'GS', 'FS'].includes(l))) {
+    const spec = vehicleSpec(line)
+    const cabs = leads(spec)
+    const length = spec.cars % 5 === 0 ? 5 : 4
+    for (const route of data.byLine[line]) {
+      const cars = assignCars(survey.inventory, demoTrain(route), spec)
+      assert.ok(cabs.has(cars[0]) && cabs.has(cars.at(-1)), line + ' end cars ' + cars)
+      if (spec.model === 'R188') {
+        const join = route.direction === 'S' ? 6 : 5
+        assert.ok(cabs.has(cars[join - 1]) && cabs.has(cars[join]))
+      } else if (cars.length === length * 2) {
+        assert.ok(cabs.has(cars[length - 1]) && cabs.has(cars[length]), line + ' inner cabs ' + cars)
+      }
+    }
+  }
+})

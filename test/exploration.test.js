@@ -167,3 +167,48 @@ test('Every stop and every destination has a decodable clip address', () => {
     assert.equal(clips.toString('ascii', 4 + len + start, 4 + len + start + 3), 'ID3')
   }
 })
+
+test('Long-car transverse seats are usable in both directions with an unobstructed aisle', () => {
+  for (const line of ['B', 'D', 'N', 'Q', 'W', 'FS']) {
+    const t = trainAt(data.byLine[line][0].stops[0], line)
+    t.camera = 'Passenger'
+    const w = t.walker
+    const pairs = w.places.filter((p) => p.paired)
+    assert.equal(pairs.length, 24)
+    for (const place of pairs) {
+      w.seat(place)
+      assert.ok(w.sitting)
+      assert.equal(w.z, place.z)
+      assert.equal(w.x, place.x)
+      assert.ok(Math.abs(Math.cos(w.yaw)) > 0.95)
+      assert.ok(!w.blocksDoors)
+      w.seat()
+      assert.ok(!w.sitting)
+      assert.ok(Math.abs(w.x) < 0.33)
+    }
+    w.placeInside()
+    w.face(0, 0)
+    move(w, 'KeyW', 12)
+    assert.ok(w.z < 2.05, line + ' aisle ' + w.z)
+    w.face(Math.PI, 0)
+    move(w, 'KeyW', 12)
+    assert.ok(w.z > t.spec.length - 0.75, line + ' return aisle')
+  }
+})
+test('The picked seat and sitting camera use the same car, row and side', () => {
+  const t = trainAt('723')
+  t.camera = 'Passenger'
+  const w = t.walker
+  assert.ok(!w.places.some((p) => p.paired))
+  w.placeInside(6)
+  for (const place of w.places) {
+    const z = 6 * t.spec.length + place.z
+    const [target, range] = w.placeNear(place.x, z)
+    assert.ok(range < 0.01)
+    w.seat(target)
+    assert.equal(w.car, 6)
+    assert.equal(w.z, z)
+    assert.equal(w.x, place.x)
+    w.seat()
+  }
+})

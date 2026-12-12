@@ -235,8 +235,8 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
     }
     changeCamera('Passenger')
   }
-  const stand = () => {
-    if (!walker.outside) walker.seat()
+  const stand = (target) => {
+    if (!walker.outside) walker.seat(target)
   }
   const restart = () => {
     s.reset(s.finished ? 0 : s.aligned ? s.i : s.i - 1)
@@ -405,6 +405,7 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
             offset: 0,
             partPower: s.power,
             part: locked ? aim() : view.current?.hit(e.clientX, e.clientY),
+            seat: view.current?.seatTarget,
           }
           pickCamera(false)
         }}
@@ -439,7 +440,7 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
           if (!state || state.id !== e.pointerId) return
           if (state.travel < 7) {
             if (state.part === 'door') cross()
-            if (state.part === 'seat') stand()
+            if (state.part === 'seat') stand(state.seat)
             if (state.part === 'cab') takeControl()
             if (state.part === 'open' && driver) s.doors()
             if (state.part === 'lever' && driver) s.notch(0)

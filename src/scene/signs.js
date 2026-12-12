@@ -1,4 +1,4 @@
-import { color, bullet, ink, mph } from '../network'
+import { color, bullet, ink, mph, vintage } from '../network'
 import { stationDisplay } from '../connections'
 
 function fill(ctx, x, y, w, h, col) {
@@ -28,6 +28,52 @@ export function stationSign(view, id, small = false) {
     text(c, name, 24, h * 0.555, 86, 'white', 'left', small ? 960 : 820)
     if (!small) badge(c, view.sim.p.line, 938, 77, 51)
   })
+}
+
+// A rolling strip map keeps nearby stops legible on long routes. Earlier
+// cars carry a printed map and the newer train families use highlighted LEDs.
+function stripMap(view, c) {
+  const { p, i, aligned } = view.sim
+  const paper = vintage(p.line)
+  const lcd = view.sim.spec.model.startsWith('R211')
+  const count = Math.min(lcd ? 9 : 13, p.stops.length)
+  const first = Math.min(p.stops.length - count, Math.max(0, i - 2))
+  const bg = lcd ? '#0b0e10' : '#e7e6df',
+    fg = lcd ? '#fcfcfb' : '#15171a'
+  fill(c, 0, 0, 2048, 224, bg)
+  badge(c, p.line, 88, 111, 69)
+  const route = view.data.routes[p.line]
+  text(c, route, 215, 39, 46, fg, 'left', 739)
+  const notice = paper ? 'To ' + p.dest : (aligned ? 'At  ' : 'Next  ') + view.data.stops[p.stops[i]][0]
+  text(c, notice, 2005, 38, 48, lcd ? '#ffd365' : fg, 'right', 965)
+  fill(c, 203, 106, 1761, 15, color(p.line))
+  const spacing = 1757 / Math.max(1, count - 1)
+  for (let j = 0; j < count; j++) {
+    const at = first + j,
+      x = 205 + j * spacing
+    const active = at === i && !paper
+    const passed = at < i && !paper
+    const label = view.data.stops[p.stops[at]][0]
+    const width = Math.min(260, spacing * 1.374)
+    const y = j % 2 ? 195 : 152
+    if (active) {
+      c.shadowColor = '#ffaa0d'
+      c.shadowBlur = 12
+    }
+    c.beginPath()
+    c.arc(x, 113, active ? 18 : 12, 0, 2 * Math.PI)
+    c.fillStyle = active ? '#ffb926' : passed ? '#868989' : paper ? '#fff' : '#3edf6b'
+    c.fill()
+    c.shadowBlur = 0
+    c.lineWidth = 5
+    c.strokeStyle = fg
+    c.stroke()
+    const labelX = Math.max(152 + width / 2, Math.min(2030 - width / 2, x))
+    if (j % 2) fill(c, x - 1, 125, 2, 45, passed ? '#797b7b' : '#505758')
+    text(c, label, labelX, y, active ? 31 : 25, passed ? '#777b7b' : fg, 'center', width)
+  }
+  view.stripStop = i
+  view.stripAligned = aligned
 }
 
 export function trainSigns(view) {
@@ -70,16 +116,24 @@ export function trainSigns(view) {
     fill(c, 0, 0, 768, 96, '#141414')
     text(c, 'Do not lean on door', 384, 50, 61, '#fff', 'center')
   })
-  view.paint('strip', 1536, 168, (c) => {
-    fill(c, 0, 0, 1536, 168, '#ebeae3')
-    badge(c, p.line, 68, 85, 53)
-    text(c, view.data.routes[p.line], 151, 32, 40, '#17191c')
-    fill(c, 155, 89, 1328, 13, color(p.line))
-    for (let i = 0; i < Math.min(20, p.stops.length); i++) {
-      const x = 158 + (i * 1324) / (Math.min(20, p.stops.length) - 1)
-      fill(c, x - 6, 85, 12, 21, '#202329')
-      text(c, view.data.stops[p.stops[i]][0], x, 129, 14, '#19191f', 'center', 57)
-    }
+  view.paint('strip', 2048, 224, (c) => stripMap(view, c))
+  view.paint('grille', 192, 326, (c, w, h) => {
+    fill(c, 0, 0, w, h, '#aeada3')
+    for (let j = 0; j < 45; j++)
+      for (let i = 0; i < 23; i++) {
+        c.fillStyle = '#3c3d37'
+        c.beginPath()
+        c.arc(5 + i * 8 + 4 * (j % 2), 5 + j * 7, 2.69, 0, 2 * Math.PI)
+        c.fill()
+      }
+  })
+  view.paint('seatInfo', 444, 266, (c, w, h) => {
+    fill(c, 0, 0, w, h, '#e8e8dc')
+    fill(c, 6, 6, w - 12, h - 12, '#15447c')
+    text(c, 'Priority seating', 222, 63, 55, '#fff', 'center', 396)
+    text(c, 'Please offer this seat to', 222, 130, 32, '#fff', 'center', 401)
+    text(c, 'those who need it.', 222, 176, 36, '#fff', 'center', 391)
+    fill(c, 28, 215, w - 56, 4, '#88b1d5')
   })
   view.paint('standClear', 768, 132, (c) => {
     fill(c, 0, 0, 768, 132, '#161717')
@@ -274,6 +328,14 @@ function renderBoard(c, w, h, rows) {
 }
 
 export function refreshBoards(view) {
+  if (view.stripStop !== view.sim.i || view.stripAligned !== view.sim.aligned) {
+    const image = view.images.get('strip')
+    if (image) {
+      stripMap(view, image.image.getContext('2d'))
+      image.needsUpdate = true
+      view.dirty = true
+    }
+  }
   if (!view.boards?.size) return
   const s = view.sim,
     wall = Date.now() / 1000

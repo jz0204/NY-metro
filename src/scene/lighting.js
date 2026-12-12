@@ -8,9 +8,15 @@ export const shading = `
   varying vec2 texUV;
   varying vec2 across;
   uniform float distanceAlong,daylight,platform,time,doorSide,otherLane,opposing;
-  uniform float halfWidth,platformSide,platformWidth,opposingActive,sunlight;
+  uniform float halfWidth,platformSide,platformWidth,opposingActive,sunlight,carLength,doorPitch;
+  uniform vec3 upholstery;
   uniform vec3 sunAxis;
   uniform sampler2D image;
+  uniform float mirrorSide,interiorGlass,door;
+  #ifdef GLASS
+    uniform sampler2D leftGlass,rightGlass;
+    uniform vec2 filmSize;
+  #endif
   float saturated(float x){return clamp(x,0.,1.);}
   float sq(float x){return x*x;}
   float band(float x,float w){return 1.-smoothstep(0.,w,abs(x));}
@@ -26,6 +32,38 @@ export const shading = `
     float sep=abs(dir.x*d.y-dir.y*d.x);
     return band(sep,.085+length(d)*width)*saturated(4.*dot(d,dir));
   }
+  // Intersect a reflected ray with the car around it, so handrails
+  // catch the ceiling diffusers and steel frames at the right angle.
+  vec3 interiorProbe(vec3 p,vec3 ray,float station,float outdoor){
+    vec3 direction=ray+vec3(.000001);
+    p.z=mod(p.z,carLength);
+    vec3 plane=mix(vec3(.102-halfWidth,1.178,.295),vec3(halfWidth-.102,3.16,carLength-.284),step(vec3(0.),direction));
+    vec3 d=(plane-p)/direction;
+    float t=max(.0,min(d.x,min(d.y,d.z)));
+    vec3 hit=p+ray*t;
+    float u=abs(hit.x);
+    float lamps=band(u-halfWidth+.487,.155);
+    float split=abs(mod(hit.z,carLength/8.)-carLength/16.);
+    float pitch=abs(mod(hit.z-2.32+doorPitch*.5,doorPitch)-doorPitch*.5);
+    float frame=abs(mod(hit.z+.62,1.96)-.98);
+    vec3 result=vec3(.1,.112,.123);
+    if(t==d.y){
+      if(ray.y<0.) return vec3(.019,.025,.037)+.054*band(u-.35,.23);
+      float housing=.16+.14*band(u,.352)+.086*band(u-(halfWidth-.4),.32);
+      float lamp=(2.51+.53*band(split,.87))*lamps;
+      return vec3(.91,.94,1.)*housing+vec3(1.,.963,.83)*lamp;
+    }
+    if(t==d.x){
+      if(hit.y<2.026)result=mix(vec3(.087),upholstery,smoothstep(1.54,1.7,hit.y));
+      else if(hit.y<2.816){
+        result=mix(vec3(.011,.016,.021),vec3(.23,.247,.271),station+.6*outdoor);
+        result=mix(result,vec3(.039,.046,.06),.92*band(frame,.154));
+      }else result=vec3(.28,.278,.232)*(.69+.43*band(frame,.391));
+      result*=1.-.78*band(pitch,.126);
+      result+=vec3(.34,.41,.49)*band(abs(pitch-.66),.056);
+    }else result*=1.-.83*band(u,.314);
+    return result;
+  }
   vec3 bump(vec3 normal,float height){
     vec3 dx=dFdx(coord),dy=dFdy(coord);
     vec3 rx=cross(dy,normal),ry=cross(normal,dx);
@@ -40,6 +78,7 @@ export const shading = `
     return smoothstep(-.43,.38,s)*exp2(-.043*max(s,0.)-(sq(abs(p.x)-w)+sq(p.y-1.56))/sq(r));
   }
   void main(){
+    if(mirrorSide!=0.&&mirrorSide*coord.x>halfWidth-.123)discard;
     vec3 N=normalize(n),V=normalize(viewDir);
     float D=length(viewDir);
     vec3 base=tint;
@@ -83,6 +122,18 @@ export const shading = `
                    vec3(.17,.289,.42)+warm*.24*sunlight+glare*cold,outdoor);
       env+=grain*.061;
       float alpha=clamp(.111+metal*.59+.43*pow(1.-mu,4.)+.11*reflected,.1,.81);
+      if(interiorGlass>.5&&g==4.&&abs(N.x)>.8){
+        float amount=mix(.288,.102,max(station,outdoor))+.256*pow(1.-mu,3.);
+        #ifdef LOW_POWER
+          vec3 interior=interiorProbe(coord,R,station,outdoor);
+        #else
+          vec2 uv=gl_FragCoord.xy/filmSize;
+          uv.x=1.-uv.x;
+          vec3 interior=x>0.?texture2D(rightGlass,uv).rgb:texture2D(leftGlass,uv).rgb;
+        #endif
+        env=env*.156+.047*grain+interior*vec3(.819,.966,.987);
+        alpha=clamp(amount,.092,.46);
+      }
       gl_FragColor=vec4(env,alpha);
       return;
     #elif defined(HALO)
@@ -94,18 +145,45 @@ export const shading = `
     base*=base;
     vec3 lighting;
     float spec=0.;
+    vec3 reflectedCar=vec3(0.);
     if(inside){
       float sideShade=1.-smoothstep(.49,halfWidth,abs(x));
       float roofShade=1.-smoothstep(3.12,3.37,y);
       float strip=halfWidth-.487;
       lighting=vec3(.92,1.,1.025)*(.28+.51*hemi+.135*sideShade+.076*roofShade);
       lighting+=vec3(1.,.96,.94)*(.097+.22*band(abs(x)-strip,.49));
-      lighting*=.56+.44*smoothstep(1.15,1.75,y);
-      lighting*=.95+.05*cos(3.2*z);
+      float along=mod(z,carLength);
+      float toDoor=abs(mod(along-2.32+doorPitch*.5,doorPitch)-doorPitch*.5);
+      float seatRow=smoothstep(.62,.82,toDoor)*smoothstep(1.35,1.53,along);
+      float seatShade=seatRow*smoothstep(halfWidth-.92,halfWidth-.51,abs(x));
+      float sideLight=(1.-seatRow)*smoothstep(halfWidth-.62,halfWidth-.12,abs(x));
+      lighting*=.37+.63*smoothstep(1.15,1.83,y);
+      lighting*=.925+.075*cos(6.283185*8.*(along/carLength-.0625));
+      lighting*=1.-.63*seatShade*(1.-smoothstep(1.14,1.55,y));
+      lighting+=sideLight*vec3(.072,.112,.13)*station;
+      lighting*=1.-.32*band(abs(x)-halfWidth+.132,.15)*band(y-2.13,.23);
+      lighting*=1.-.28*band(abs(x)-halfWidth+.14,.22)*band(y-3.15,.25);
+      lighting*=1.-.29*band(along-carLength+.36,.59)-.22*band(along-1.53,.46);
+      if(along>1.56&&y<1.202)lighting*=1.-.47*band(x,.22)*band(toDoor,.22);
+
       if(z<1.545)lighting*=.39+.33*station;
       float bars=stripReflection(coord,R,strip,3.16,.074)+stripReflection(coord,R,-strip,3.16,.074);
       spec=.51*bars+.17*band(R.y-.14,.051)+.15*band(R.y-.38,.24)+.19*fres;
-      if(y<1.205)spec+=band(abs(x)-.4,.41)*(.18+.047*bars);
+      if(y<1.205)spec+=band(abs(x)-.4,.41)*(.119+.034*bars);
+      if(glow<-.5&&glow>-1.5){
+        // Satin plastic, the highlight from both light strips and wear
+        // along the front radius and the shallow moulded seat joints.
+        lighting*=1.05-.37*band(abs(x)-halfWidth+.229,.18)*band(y-1.69,.195);
+        lighting*=1.-.27*band(y-1.632,.055)*smoothstep(halfWidth-.503,halfWidth-.242,abs(x));
+        lighting*=1.-.19*band(abs(texUV.x-.5)-.5,.029);
+        spec=.58*bars+.067*band(R.y-.37,.29)+.315*fres+.13*band(y-1.64,.027)*saturated(2.1*N.y);
+      }
+      if(metal>.67&&glow==0.){
+        float coat=smoothstep(.67,1.081,metal);
+        reflectedCar=interiorProbe(coord,R,station,outdoor)*coat*(.69+.26*fres);
+        spec=(1.-.78*coat)*spec+.066*band(R.y+.185,.126);
+        lighting*=1.-.902*coat;
+      }
       if(outdoor>.01){
         float shadow=1.-smoothstep(.02,.18,abs(mod(z+sun.z*1.6+1.1,2.16)-1.08)-.19);
         lighting+=vec3(1.,.62,.36)*outdoor*sunlight*band(y-1.68,.65)*(.43-.39*shadow);
@@ -162,10 +240,19 @@ export const shading = `
       metal*=.844+.25*grain+.09*sin(y*310.);
       base*=.925+.088*grain;
     #endif
-    vec3 rgb=base*lighting+(spec*metal)*vec3(.735,.855,1.);
+    vec3 rgb=base*lighting+(spec*metal)*vec3(.795,.86,.959)+reflectedCar;
+    if(inside && y>3.14 && glow>1.1){
+      float stripX=(abs(x)-halfWidth+.487);
+      float lamp=.44+.61*band(abs(stripX)-.049,.068)+.027*sin(536.*x);
+      base*=lamp*(.9+.103*smoothstep(.012,.176,abs(texUV.y-.5)));
+    }
     #ifdef FACADES
       rgb+=smoothstep(.66,.931,paint.r)*vec3(.74,.411,.136);
     #endif
+    if(glow< -1.5&&inside){
+      float flash=door<.02?.0:door<.98?.575+.425*sin(16.*time):.63;
+      rgb=x*doorSide>0.?base*(.09+flash*2.7):base*.073;
+    }
     if(glow>0.){
       float selfLight=glow>=1.? (car?(y<1.9?13.:glow>1.1?3.5:1.93):5.72) : 1.03;
       rgb=mix(rgb,base*selfLight,min(glow,1.));

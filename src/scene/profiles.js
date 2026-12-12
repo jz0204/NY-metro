@@ -139,3 +139,98 @@ export function tube(flange) {
   }
   return shape
 }
+
+// Moulded seat pans. The polyline is an actual section in metres through
+// the turned-down lip, dipped seat, lumbar radius and rolled top edge.
+// A car with individual buckets has deeper transverse contours. The width
+// of one place, along z, is scaled to the available bay in the car.
+export function seatPan(bucket) {
+  const outline = [
+    [-0.232, -0.095],
+    [-0.251, -0.074],
+    [-0.251, -0.036],
+    [-0.244, -0.012],
+    [-0.228, 0.007],
+    [-0.193, 0.015],
+    [-0.123, 0.009],
+    [-0.035, -0.002],
+    [0.036, -0.003],
+    [0.078, 0.006],
+    [0.098, 0.019],
+    [0.111, 0.041],
+    [0.119, 0.077],
+    [0.116, 0.128],
+    [0.122, 0.184],
+    [0.144, 0.265],
+    [0.163, 0.354],
+    [0.171, 0.391],
+    [0.177, 0.405],
+    [0.192, 0.415],
+    [0.211, 0.414],
+    [0.219, 0.402],
+    [0.219, 0.379],
+    [0.194, 0.177],
+    [0.185, -0.057],
+    [0.163, -0.089],
+    [0.079, -0.1],
+    [-0.128, -0.087],
+  ]
+  const slices = bucket
+    ? [-0.5, -0.49, -0.463, -0.404, -0.32, -0.18, 0, 0.18, 0.32, 0.404, 0.463, 0.49, 0.5]
+    : [-0.5, -0.492, -0.478, -0.464, -0.38, 0, 0.38, 0.464, 0.478, 0.492, 0.5]
+  const points = [],
+    normals = [],
+    tex = [],
+    indices = []
+  const n = outline.length
+  for (const z of slices) {
+    const fall = Math.min(1, Math.max(0, 1 - Math.pow(2 * z, 2)))
+    const groove = Math.max(0, Math.abs(z) - 0.478) / 0.022
+    for (let j = 0; j < n; j++) {
+      const [x, y] = outline[j]
+      const top = j >= 3 && j < 14
+      const back = j >= 10 && j <= 20
+      const scoop = bucket ? 0.029 * fall * fall - 0.009 : 0.0032 * fall + 0.004 * groove
+      const u = x + (back ? scoop : 0) + (j < 7 || j > 25 ? 0.002 * groove : 0)
+      const v = y - (top ? scoop : 0) + (j >= 17 && j <= 21 && bucket ? 0.02 * fall : 0)
+      points.push(new Vector3(u, v, z))
+      tex.push(z + 0.5, j / n)
+    }
+  }
+  for (let k = 0; k < slices.length; k++) {
+    for (let j = 0; j < n; j++) {
+      const index = k * n + j
+      const prev = k * n + ((j + n - 1) % n),
+        next = k * n + ((j + 1) % n)
+      const cross = points[next].clone().sub(points[prev])
+      const along = points[Math.min(k + 1, slices.length - 1) * n + j]
+        .clone()
+        .sub(points[Math.max(0, k - 1) * n + j])
+      normals.push(...along.cross(cross).normalize().toArray())
+      if (k < slices.length - 1) indices.push(index, index + n, next, next, index + n, next + n)
+    }
+  }
+  // A thin return closes the pan behind the stainless end plate.
+  for (const i of [0, slices.length - 1]) {
+    const edge = points.length
+    for (let j = 0; j < n; j++) {
+      points.push(points[i * n + j])
+      normals.push(0, 0, i ? 1 : -1)
+      tex.push(i ? 1 : 0, j / n)
+    }
+    for (let j = 1; j < n - 1; j++) {
+      const a = edge + 10,
+        b = edge + ((10 + j) % n),
+        c = edge + ((11 + j) % n)
+      if (i) indices.push(a, c, b)
+      else indices.push(a, b, c)
+    }
+  }
+  const geometry = new BufferGeometry()
+  geometry.type = bucket ? 'BucketSeat' : 'BenchSeat'
+  geometry.setFromPoints(points)
+  geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3))
+  geometry.setAttribute('uv', new Float32BufferAttribute(tex, 2))
+  geometry.setIndex(indices)
+  return geometry
+}

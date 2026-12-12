@@ -3,8 +3,8 @@ import { platformAt } from './railway.js'
 
 const PI = Math.PI
 const step = (from, to, max) => from + clamp(to - from, -max, max)
-export const doorPositions = ({ length, doors }) =>
-  Array.from({ length: doors }, (_, j) => 2.32 + ((length - 4.64) * j) / (doors - 1))
+import { doorPositions, placesInCar, nearestPlace, hasPairs } from './seating.js'
+export { doorPositions }
 
 // Shared by the mesh builder and collision controller. Station-local z is
 // measured back from the front stopping marker, u away from the platform edge.
@@ -35,6 +35,8 @@ export class Walker {
   constructor(train) {
     this.train = train
     this.doors = doorPositions(train.spec)
+    this.places = placesInCar(train.spec)
+    this.mixed = hasPairs(train.spec)
     this.keys = new Set()
     this.stick = [0, 0]
     this.steps = 0
@@ -136,20 +138,23 @@ export class Walker {
     this.train.dwell = Math.max(this.train.dwell, 7)
     return true
   }
-  seat() {
+  placeNear(x, z) {
+    return nearestPlace(this.places, x, z - this.car * this.train.spec.length)
+  }
+  seat(target) {
     if (this.outside) return
     const side = this.x < 0 ? -1 : 1
     if (this.sitting) {
-      this.x = side * 0.39
+      this.x = side * (this.mixed ? 0.295 : 0.39)
       this.sitting = false
       return
     }
     this.stop()
-    const at = this.car * this.train.spec.length
-    const choices = this.doors.slice(1).map((n, j) => (n + this.doors[j]) / 2 + at)
-    this.z = choices.reduce((a, b) => (Math.abs(a - this.z) <= Math.abs(b - this.z) ? a : b))
-    this.x = (this.train.spec.width / 2 - 0.413) * side
-    this.face(-side * 1.07, -0.037)
+    const place = target ?? this.placeNear(this.x, this.z)[0]
+    if (!place) return
+    this.x = place.x
+    this.z = this.car * this.train.spec.length + place.z
+    this.face(place.yaw, -0.047)
     this.sitting = true
   }
   // Try each axis independently to slide along seats, pillars and walls.
@@ -190,7 +195,9 @@ export class Walker {
       if (local < (this.car ? 0.61 : 1.92) || local > spec.length - 0.56) return
       if (Math.hypot(x, doorZ) < 0.22 && spec.doors <= 4) return
       const seat = doorZ > 0.448
-      const limit = w - (seat ? 0.824 : 0.36)
+      const crossRow =
+        this.mixed && local > this.doors[0] && local < this.doors.at(-1) && doorZ > 0.468 && doorZ < 1.554
+      const limit = w - (crossRow ? 1.182 : seat ? 0.824 : 0.36)
       if (x * side < -limit || (!inGate && x * side > limit)) return
     } else if (area === 'platform') {
       if (zz < -pl.pad + 1.84 || zz > pl.rear - 1.84 || u > width - 0.35) return

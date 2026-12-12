@@ -1,6 +1,8 @@
+import { carFrame, positionCars, poses, articulatedShader } from './articulation.js'
 import { flatten, packedVertex, motionVertex, motionFragment, Visibility } from './software'
-import { sash, crown, tube } from './profiles'
+import { sash, crown, tube, seatPan } from './profiles'
 import { shading, skyLight, Lens } from './lighting'
+import { CarReflections } from './reflection'
 import { corridorAt } from '../railway'
 import { assignCars } from '../infrastructure'
 import { asset } from '../assets'
@@ -12,8 +14,8 @@ import { buildWorld, site } from './world'
 import { instruments, panelMonitor, refreshBoards } from './signs'
 
 // All scenery is specified in track coordinates: x to the right of the train,
-// y above the rail head, -z in the direction of travel. Bend the entire scene
-// along the GTFS alignment on the GPU. The same transform positions the camera.
+// y above the rail head, -z in the direction of travel. Bend the railway
+// along the mapped alignment and move each car as a separate rigid body.
 function survey(route, s) {
   const [x, y] = point(route, s)
   const [a, b] = point(route, s - 6),
@@ -30,7 +32,9 @@ function trackTexture(route, offset) {
   return texture
 }
 const vertex = `
+  ${articulatedShader}
   attribute vec4 surface;
+  uniform float mirrorSide;
   uniform highp sampler2D track;
   uniform float distanceAlong, door, doorSide, power, opposing, otherLane;
   varying vec3 coord, n, viewDir, tint;
@@ -59,8 +63,14 @@ const vertex = `
       p.yz=pivot+mat2(cos(a),sin(a),-sin(a),cos(a))*(p.yz-pivot);
     } else if(p.x*doorSide>0.)p.z+=surface.w*door;
 
-    float s=(1024.-p.z)*.25;
-    vec4 f=mix(frame(int(s)),frame(int(s)+1),fract(s));
+    vec4 f;
+    if(surface.z>2.5){
+      float local=passing?-p.z-opposing:p.z+distanceAlong;
+      f=carPose(instanceMatrix[3].z,local,passing);
+    }else{
+      float s=(1024.-p.z)*.25;
+      f=mix(frame(int(s)),frame(int(s)+1),fract(s));
+    }
     vec2 right=normalize(f.zw);
     across=right;
     vec3 world=vec3(f.x+p.x*right.x,p.y,f.y+p.x*right.y);
@@ -71,6 +81,11 @@ const vertex = `
     if(passing)n.xz*=-1.;
     viewDir=(cameraPosition-world)*basis;
     coord=vec3(p.xy,p.z+distanceAlong);
+    if(mirrorSide!=0.){
+      world=coord;
+      across=vec2(1.,0.);
+      viewDir=cameraPosition-world;
+    }
     properties=surface.xyz;
     tint=instanceColor;
     texUV=uv;
@@ -99,6 +114,8 @@ triangle.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2))
 const geometries = {
   triangle,
   sash: sash(),
+  bench: seatPan(false),
+  bucket: seatPan(true),
   crown: crown(),
   lining: tube(false),
   flange: tube(true),
@@ -214,12 +231,30 @@ export class View {
     this.offset = operation.p.rail ? operation.spec.total * 0.5 : 0
     this.uniforms = {
       track: { value: trackTexture(operation.p, this.offset) },
+      mirrorSide: { value: 0 },
+      interiorGlass: { value: 0 },
+      leftGlass: { value: null },
+      rightGlass: { value: null },
+      filmSize: { value: new T.Vector2() },
       otherLane: { value: -3.95 },
       fastMotion: { value: 0 },
       power: { value: 0 },
       doorSide: { value: 1 },
       opposingActive: { value: 0 },
       halfWidth: { value: operation.spec.width / 2 },
+      carLength: { value: operation.spec.length },
+      carLast: { value: operation.spec.cars - 1 },
+      carriage: { value: poses() },
+      doorPitch: { value: (operation.spec.length - 4.64) / (operation.spec.doors - 1) },
+      upholstery: {
+        value: new T.Vector3(
+          ...(/^R(46|62|68)/.test(operation.spec.model)
+            ? [0.43, 0.148, 0.036]
+            : operation.spec.model.startsWith('R211')
+              ? [0.018, 0.054, 0.17]
+              : [0.062, 0.207, 0.381]),
+        ),
+      },
       platformSide: { value: 1 },
       platformWidth: { value: 5.2 },
       sunlight: { value: 1 },
@@ -400,8 +435,13 @@ export class View {
     const bck = (1.56 - z) / dz
     if (bck > 0 && bck < 3.6 && Math.abs(x + dx * bck) < 0.51 && y + dy * bck < 3.15) return 'cab'
     const seat = (1.65 - y) / dy
-    if (seat > 0 && seat < 3.1 && Math.abs(Math.abs(x + dx * seat) - s.spec.width * 0.5 + 0.4) < 0.35)
-      return 'seat'
+    if (seat > 0 && seat < 3.1) {
+      const [place, range] = w.placeNear(x + dx * seat, z + dz * seat)
+      if (range < 0.349) {
+        this.seatTarget = place
+        return 'seat'
+      }
+    }
   }
   update(dt) {
     refreshBoards(this)
@@ -485,7 +525,14 @@ export class View {
       y += bob
     }
     this.pose = [x, y, z, yaw, pitch]
-    const [fx, fz, rx, rz] = survey(s.p, d - z + this.offset)
+    const frames = u.carriage.value
+    const centre = d + this.offset - 0.5 * spec.total
+    if (centre !== this.posedAt) {
+      this.posedAt = centre
+      positionCars(frames, s.p, spec, centre)
+    }
+    const [fx, fz, rx, rz] =
+      seat && walker.outside ? survey(s.p, d - z + this.offset) : carFrame(frames, spec, z)
     camera.position.set(fx + rx * x, y, fz + rz * x)
     camera.rotation.order = 'YXZ'
     camera.rotation.set(
@@ -508,14 +555,17 @@ export class View {
     u.platformWidth.value = location.platform.width
     u.opposingActive.value = visibleTrain ? 1 : 0
     u.doorSide.value = platform.side
-    const lanes = corridorAt(s.p, (s.opposing ?? d) + this.offset)?.[2]
+    const lanes = corridorAt(s.p, s.opposing ?? d)?.[2]
     u.otherLane.value = lanes?.findLast((x) => x < 0) ?? lanes?.[0] ?? -3.95
     u.platform.value = location.station ? 1 : 0
     this.sky.visible = location.sky
     this.sky.position.copy(camera.position)
     if (visibleTrain) {
       if (!this.other) this.other = buildTrain(this, true)
-      u.opposing.value = s.opposing
+      // Reports give the midpoint. The reverse cab is half a train
+      // length behind it, and our own front cab is half a length ahead.
+      u.opposing.value = s.opposing - 0.5 * spec.total - this.offset
+      positionCars(frames, s.p, spec, s.opposing, true)
     }
     this.other?.visible(visibleTrain)
     this.trail.visible(!front && (!seat || walker.outside || walker.car > 0))
@@ -533,6 +583,11 @@ export class View {
         this.visibility.select(batch, fast)
     }
     u.fastMotion.value = fast ? 1 : 0
+    u.interiorGlass.value = seat && !walker.outside ? 1 : 0
+    if (u.interiorGlass.value && !this.low) {
+      this.reflections ??= new CarReflections(this)
+      this.reflections.render()
+    }
     this.lens.render(this.scene, camera, fast)
   }
   dispose() {
@@ -547,6 +602,7 @@ export class View {
     for (const mat of this.runningMaterials.values()) mat.dispose()
     for (const tex of this.images.values()) tex.dispose()
     this.uniforms.track.value.dispose()
+    this.reflections?.dispose()
     this.lens.dispose()
     this.renderer.dispose()
   }

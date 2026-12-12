@@ -1,4 +1,6 @@
 import { Batch } from './renderer'
+import { bayLayout } from '../seating.js'
+import { ceilingTrim, trimBay, architrave } from './fittings'
 import { trainSigns, wayfinding, cockpitLabels } from './signs'
 import { vintage } from '../network'
 
@@ -255,83 +257,94 @@ function consolePanel(b) {
   for (let j = 0; j < 12; j++) b.box(0.378, 2.556 + 0.017 * j, 0.355, 0.003, 0.005, 0.069, 0x171a1c, 0.27)
   b.box(0.84, 2.29, 1.32, 1.012, 2.254, 0.103, 0x849099, 0.43)
 }
-function seats(b, side, w, start, length, old) {
-  const center = start + length / 2
+function transverse(b, w, side, z, facing) {
+  const x = side * (w - 0.612),
+    rail = side * (w - 1.051)
+  // The pair nearest the door faces down the car, with a grab rail
+  // across the back, a raised stainless edge and a recessed plinth.
+  b.box(x, 1.42, z, 0.846, 0.29, 0.415, 0x818079, 0.41, 0, 'skin3')
+  b.box(x, 1.289, z, 0.63, 0.221, 0.27, 0x4e514f, 0.48)
+  b.box(x, 1.773, z - 0.215 * facing, 0.878, 0.485, 0.055, 0x71746d, 0.47, 0, 'skin3')
+  b.round(x, 1.778, z - 0.25 * facing, 0.771, 0.398, 0.023, 0xa4a299, 0.32, 0, 'skin3')
+  b.pole(x, 2.04, z - 0.218 * facing, 0.044, 0.863, chrome, 1.06, 0, pi / 2)
+  for (const arm of [side * (w - 0.175), rail]) {
+    b.pole(arm, 1.775, z - 0.216 * facing, 0.036, 0.565, chrome, 0.95)
+    b.pole(arm, 1.803, z, 0.037, 0.452, chrome, 1.01, pi / 2)
+    b.pole(arm, 1.665, z + 0.211 * facing, 0.032, 0.291, chrome, 1.095)
+    b.pole(arm, 1.533, z, 0.035, 0.475, chrome, 0.99, pi / 2)
+    b.add('dot', arm, 1.806, z + 0.211 * facing, 0.04, 0.04, 0.04, chrome, 0.92)
+  }
+  b.pole(rail, 2.572, z - 0.21 * facing, 0.035, 1.118, chrome, 1.02)
+  b.pole(side * (w - 0.832), 3.113, z - 0.21 * facing, 0.034, 0.47, chrome, 0.98, 0, pi / 2)
+  for (const [dx, tint] of [
+    [0.394, 0xdb7738],
+    [0.831, 0xe4ae52],
+  ]) {
+    b.add('bucket', side * (w - dx), 1.64, z, 1, 1, 0.431, tint, 0.32, -1, '', 0, pi * 0.5 * facing)
+  }
+}
+
+function seats(b, side, w, from, span, old) {
+  const bay = bayLayout(b.view.sim.spec, from, from + span)
+  const { start, length, count, spacing: width } = bay
+  for (const pair of bay.pairs) transverse(b, w, side, pair.z, pair.facing)
+  const center = start + length * 0.5
   const x = side * (w - 0.36)
   const fresh = b.view.sim.spec.model.startsWith('R211')
-  const seat = old ? 0xe5904b : fresh ? 0x1e56a0 : 0x317fbe
-  b.box(x, 1.373, center, 0.401, 0.277, length - 0.083, 0xa9a9a4, 0.18, 0, 'skin3')
-  b.box(side * (w - 0.538), 1.259, center, 0.036, 0.134, length - 0.043, 0x585858, 0.34)
-  b.box(side * (w - 0.554), 1.43, center, 0.024, 0.148, length - 0.076, 0x9d9e9c, 0.23)
-  b.box(side * (w - 0.565), 1.504, center, 0.027, 0.023, length - 0.083, 0x67655c, 0.4)
-  b.round(x, 1.589, center, 0.48, 0.109, length - 0.033, seat, 0.22)
-  b.round(
-    (w - 0.16) * side,
-    1.821,
-    center,
-    0.122,
-    0.463,
-    length - 0.04,
-    seat,
-    0.21,
-    0,
-    '',
-    0,
-    0,
-    -side * 0.14,
-  )
-  b.pole(side * (w - 0.593), 1.539, center, 0.045, length - 0.02, chrome, 0.84, pi / 2)
-  b.pole(side * (w - 0.235), 1.691, center, 0.117, length - 0.037, seat, 0.19, pi / 2)
-  const count = Math.max(1, Math.round(length / 0.478))
+  const seat = fresh ? 0x163f76 : 0x3e79ad
+  // Recessed stainless heater cabinet, kick strip, vent and fastening lip.
+  b.box(x, 1.369, center, 0.404, 0.299, length - 0.081, 0xa3a6a7, 0.33, 0, 'skin3')
+  b.box(side * (w - 0.564), 1.237, center, 0.023, 0.121, length - 0.062, 0x444542, 0.47)
+  b.box(side * (w - 0.577), 1.342, center, 0.017, 0.071, length - 0.077, 0x121719, 0.16)
+  for (let j = 0; j < 3; j++)
+    b.box(side * (w - 0.589), 1.316 + j * 0.025, center, 0.017, 0.011, length - 0.077, 0x6c6c67, 0.59)
+  b.box(side * (w - 0.576), 1.463, center, 0.029, 0.151, length - 0.059, 0xa6a6a2, 0.45, 0, 'skin3')
+  b.box(side * (w - 0.582), 1.521, center, 0.032, 0.033, length - 0.077, 0x292b2e, 0.38)
+  b.pole(side * (w - 0.595), 1.539, center, 0.033, length - 0.047, chrome, 0.95, pi / 2)
+  // The seam between the mouldings is underlaid by a darker backing.
+  b.box(side * (w - 0.173), 1.791, center, 0.041, 0.438, length - 0.063, old ? 0x773711 : 0x143455, 0.16)
+  b.box(side * (w - 0.187), 2.061, center, 0.1, 0.047, length - 0.061, 0x262a2c, 0.36)
+  b.pole(side * (w - 0.238), 2.066, center, 0.03, length - 0.07, chrome, 0.9, pi / 2)
   for (let j = 0; j < count; j++) {
-    const z = start + (length * (j + 0.5)) / count
-    const span = length / count
-    if (old) {
-      const shade = j % 2 ? 0xfcc864 : 0xdc8036
-      b.round(x, 1.649, z, 0.437, 0.057, span - 0.019, shade, 0.21)
-      b.round(
-        (w - 0.198) * side,
-        1.856,
-        z,
-        0.119,
-        0.381,
-        span - 0.019,
-        shade,
-        0.205,
-        0,
-        '',
-        0,
-        0,
-        -side * 0.133,
-      )
-      b.box((w - 0.569) * side, 1.593, z, 0.059, 0.087, span - 0.021, shade, 0.17)
-    } else {
-      b.box(x, 1.646, z, 0.352, 0.011, 0.008, 0x245f92, 0.115)
-      b.pole(x, 1.647, z, 0.012, 0.352, 0x245b8b, 0.137, 0, pi / 2)
-      if (fresh && j > 0)
-        b.box(
-          side * (w - 0.223),
-          1.841,
-          z - span / 2,
-          0.022,
-          0.365,
-          0.009,
-          0x0e4378,
-          0.21,
-          0,
-          '',
-          0,
-          0,
-          -side * 0.14,
-        )
+    const z = start + 0.033 + width * (j + 0.5)
+    const shade = old ? [0xc95824, 0xe68a31, 0xe9b857, 0xe9b857, 0xe68a31, 0xc95824][j % 6] : seat
+    b.add(
+      old ? 'bucket' : 'bench',
+      x,
+      1.64,
+      z,
+      1,
+      1,
+      width - (old ? 0.006 : 0.0015),
+      shade,
+      0.32,
+      -1,
+      '',
+      0,
+      side < 0 ? pi : 0,
+    )
+    if (j % 2 === 1) {
+      b.box(side * (w - 0.592), 1.446, z, 0.005, 0.112, 0.006, 0x373733, 0.3)
+      for (const top of [-0.038, 0.038])
+        b.pole(side * (w - 0.598), 1.449 + top, z + 0.025, 0.012, 0.017, chrome, 0.92, 0, pi / 2)
     }
-    if (j % 2 === 1) b.box(side * (w - 0.567), 1.427, z, 0.009, 0.126, 0.01, 0x595a57, 0.4)
   }
   for (const z of [start + 0.022, start + length - 0.022]) {
     b.pole(side * (w - 0.573), 2.18, z, 0.036, 2.007)
     b.pole(x, 1.968, z, 0.036, 0.445, chrome, 1.1, 0, pi / 2)
-    b.round(x, 1.759, z, 0.432, 0.318, 0.038, old ? 0x999991 : 0x879caf, 0.31)
-    b.pole(side * (w - 0.573), 2.94, z, 0.049, 0.097, chrome, 0.85)
+    b.round(x, 1.761, z, 0.443, 0.324, 0.028, old ? 0x8e8d82 : 0xa5aaac, 0.59, 0, 'skin3')
+    b.round(x, 1.763, z, 0.396, 0.275, 0.031, old ? 0x9e9d91 : 0xb3b5b1, 0.34, 0, 'skin3')
+    for (const y of [1.659, 1.856])
+      for (const offset of [-0.161, 0.161]) {
+        b.add('rod', x + offset, y, z, 0.016, 0.036, 0.016, 0x696a6c, 0.77, 0, '', pi / 2)
+      }
+    b.pole(side * (w - 0.573), 1.212, z, 0.069, 0.048, chrome, 0.88)
+    b.pole(side * (w - 0.573), 1.185, z, 0.105, 0.014, 0x656768, 0.8)
+    for (const y of [1.964, 2.226]) b.pole(side * (w - 0.573), y, z, 0.049, 0.067, chrome, 0.85)
+    b.pole(side * (w - 0.573), 2.94, z, 0.061, 0.077, chrome, 0.85)
+    b.pole(side * (w - 0.599), 2.951, z, 0.051, 0.068, chrome, 0.9, 0, pi / 2)
+    b.pole(side * (w - 0.573), 3.083, z, 0.047, 0.114, chrome, 0.95)
+    b.pole(side * (w - 0.573), 3.144, z, 0.11, 0.024, 0x666564, 0.89)
     b.pole(side * (w - 0.573), 1.589, z, 0.055, 0.12, chrome, 0.91)
     b.pole(x, 2.225, z, 0.03, 0.444, chrome, 0.98, 0, pi / 2)
     if (fresh) {
@@ -393,9 +406,10 @@ function sidePanels(b, w, side, start, end, old, newest, detail) {
     b.box(side * (w - 0.155), 2.458, z, 0.04, 0.546, 0.189, 0x575955, 0.57)
     b.box(side * (w - 0.179), 2.458, z, 0.024, 0.494, 0.177, 0xffffff, 0.12, 0.29, 'intercom')
   }
+  trimBay(b, w, side, z, len, old, newest)
   seats(b, side, w, start, end - start, old)
 }
-function doors(b, w, side, z, detail) {
+function doors(b, w, side, z, detail, old) {
   const x = side * (w - 0.056)
   b.group = 4
   b.box(x, 3.212, z, 0.099, 0.303, 1.34, metal, 0.51, 0, 'mat3')
@@ -403,6 +417,7 @@ function doors(b, w, side, z, detail) {
   if (detail) {
     b.group = 3
     for (let i = 0; i < 5; i++) b.box((w - 0.03 * i) * side, 1.177, z, 0.014, 0.011, 1.296, 0xbdbab4, 0.89)
+    architrave(b, w, side, z, old)
     b.box((w - 0.139) * side, 3.118, z, 0.054, 0.238, 1.48, 0x7f8383, 0.5)
     b.box((w - 0.143) * side, 3.128, z, 0.065, 0.161, 1.4, 0xffffff, 0.08, 0.28, 'strip')
   }
@@ -486,15 +501,7 @@ export function buildTrain(view, other = false, trail = false, active = 1) {
     } else b.box(0, 2.262, 0.104, width - 0.116, 2.23, 0.134, metal, 0.42, 0, 'mat3')
     b.group = 3
     b.box(0, 3.234, length * 0.5, 0.592, 0.157, length - 0.169, 0xcacdc8, 0.17)
-    for (let j = 0; j < 6; j++) {
-      const z = (length * (j + 0.5)) / 6
-      b.box(0, 3.15, z, 0.591, 0.016, 0.022, 0x707573, 0.37)
-      if (j % 2 === 0) {
-        b.box(0, 3.139, z + 0.177, 0.238, 0.024, 0.207, 0xb6b9bb, 0.24)
-        for (let i = -3; i <= 3; i++)
-          b.box(0, 3.125, z + 0.177 + i * 0.018, 0.13, 0.011, 0.008, 0x484b4c, 0.17)
-      }
-    }
+    if (detail) ceilingTrim(b, w, length, old, newest, car)
     b.box(0, 1.115, length * 0.5, width, 0.121, length - 0.126, 0x878993, 0.26, 0, 'skin2')
     b.box(0, 2.261, length - 0.21, width - 0.098, 2.249, 0.142, 0xadb4bb, 0.21, 0, 'skin3')
     if (detail) {
@@ -549,15 +556,16 @@ export function buildTrain(view, other = false, trail = false, active = 1) {
       for (let j = 0; j < count; j++) {
         const z = margin + ((length - 2 * margin) * j) / (count - 1)
         sidePanels(b, w, side, start, z - 0.67, old, newest, detail && j !== 0)
-        doors(b, w, side, z, detail)
+        doors(b, w, side, z, detail, old)
         start = z + 0.67
         if (j === 1) {
           b.group = 4
           b.box(side * (w + 0.008), 3.025, z + 1.604, 0.023, 0.235, 1.711, 0xffffff, 0, 0.91, 'destination')
         }
         if (detail && side === 1) {
+          b.group = 3
           b.pole(0, 2.194, z, 0.038, 2.122)
-          for (const y of [1.191, 3.236]) {
+          for (const y of [1.191, 3.124]) {
             b.pole(0, y, z, 0.11, 0.026, chrome, 0.73)
             b.pole(0, y > 2 ? y - 0.035 : y + 0.035, z, 0.056, 0.067, chrome, 0.93)
           }
@@ -571,6 +579,9 @@ export function buildTrain(view, other = false, trail = false, active = 1) {
     }
     if (detail) {
       b.group = 3
+      // A full cab partition belongs in the first car, while the other
+      // cars have their gangway bulkhead right at the car end.
+      if (car > 0) b.z -= 1.186
       b.box(0.832, 2.414, 1.53, 0.63, 0.689, 0.046, 0x7b7f82, 0.38, 0, 'skin3')
       b.box(0.835, 2.437, 1.556, 0.601, 0.592, 0.024, 0xffffff, 0.063, 0.21, 'cityGuide')
       b.box(0, 2.166, 1.443, width - 0.16, 2.164, 0.147, 0xdadee0, 0.23, 0, 'mat3')
@@ -580,6 +591,12 @@ export function buildTrain(view, other = false, trail = false, active = 1) {
       b.box(0, 3.031, 1.624, 1.455, 0.178, 0.035, 0xffffff, 0, 0.99, 'destination')
       b.box(-0.81, 2.329, 1.532, 0.628, 0.938, 0.034, 0xffffff, 0, 0.11, 'poster')
       b.pole(0.614, 2.14, 1.651, 0.037, 1.977)
+      b.box(0.342, 2.041, 1.601, 0.084, 0.24, 0.042, 0x363943, 0.49)
+      b.pole(0.334, 2.071, 1.633, 0.049, 0.062, chrome, 0.78, pi / 2)
+      b.pole(0.276, 2.07, 1.666, 0.027, 0.166, chrome, 0.94, 0, pi / 2)
+      b.box(-0.043, 2.404, 1.618, 0.427, 0.493, 0.019, 0x11181d, 0.29)
+      b.box(-0.043, 1.98, 1.603, 0.528, 0.094, 0.038, 0xffffff, 0.14, 0.24, 'caution')
+      if (car > 0) b.z += 1.186
     }
   }
   if (other)

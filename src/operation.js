@@ -96,7 +96,7 @@ export class Operation {
       const shared = this.p.dist[a] - this.p.dist[b]
       if (Math.abs(distance - shared) > distance * 0.12) continue
       const at = this.p.dist[a] - ((d - p.dist[i - 1]) * shared) / distance
-      if (at > this.d - this.spec.total - 30 && at < this.d + 140) {
+      if (at > this.d - this.spec.total - 30 && at < this.d + this.spec.total + 140) {
         this.opposing = at
         break
       }
