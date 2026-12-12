@@ -80,3 +80,37 @@ for (const [name, mat, size, scale, rough, ao, nHash, aHash] of sources) {
   )
   console.log(file, readFileSync(file).length)
 }
+
+// Lengthwise oak grain for the platform slats. Keep the length and
+// width independent to preserve the scale across the separate boards.
+const oak = folder + '/wood_table_worn.jpg'
+if (!existsSync(oak)) {
+  execFileSync('curl', [
+    '-fsSL',
+    '--retry',
+    '2',
+    'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_table_worn/wood_table_worn_diff_1k.jpg',
+    '-o',
+    oak,
+  ])
+}
+if (
+  createHash('sha256').update(readFileSync(oak)).digest('hex') !==
+  '092ab3465a6a24b24d092ea86865f332c3bd239b8eb2fd664b70357082031a3f'
+)
+  throw Error('Different input ' + oak)
+const board = 'public/img/oak.webp'
+execFileSync('convert', [
+  oak,
+  '-resize',
+  '768x576!',
+  '-evaluate',
+  'multiply',
+  '1.44',
+  '-quality',
+  '91',
+  '-define',
+  'webp:method=6',
+  board,
+])
+console.log(board, readFileSync(board).length)

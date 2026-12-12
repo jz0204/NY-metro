@@ -17,7 +17,7 @@ function collect({ car = 4041, reverse = false, visitor = false } = {}) {
     add(shape, x, y, z, width, height, depth, color, metal = 0, light = 0, image = '') {
       assert.ok(Number.isFinite(x + y + z + width + height + depth + color + metal + light), shape)
       assert.ok(width > 0 && height > 0 && depth > 0, shape)
-      parts.push({ shape, x, y, z, width, height, depth, image, light, slide: this.slide })
+      parts.push({ shape, x, y, z, width, height, depth, color, image, light, slide: this.slide })
     },
     box(...args) {
       this.add('box', ...args)
@@ -90,5 +90,41 @@ test('Both R211T connector styles leave a clear central walking path', () => {
       assert.ok(Math.abs(part.x) - part.width * 0.5 > 0.654, 'passage width')
     }
     assert.equal(b.parts.filter((t) => t.image === 'watchStep').length, 2)
+  }
+})
+
+test('End fittings follow the assigned fleet and all cab sight lines remain open', async () => {
+  const { trainFace, endShapes } = await import('../src/scene/ends.js')
+  const { order } = await import('../src/network.js')
+  for (const line of order) {
+    const spec = vehicleSpec(line)
+    const b = collect()
+    b.equipment = spec
+    trainFace(b, spec.width * 0.5)
+    const route = b.parts.find((p) => p.image === 'disc')
+    assert.ok(route, line)
+    const modern = /^R(14|16|17|18)/.test(spec.model)
+    if (modern) assert.ok(route.y > 3.2 && route.x === 0, line)
+    else assert.ok(route.x < 0 && route.y < 2.98, line)
+    if (!spec.model.startsWith('R211')) {
+      const lamps = b.parts.filter((p) => p.shape === 'disk' && p.light >= 1.16)
+      assert.equal(lamps.length, 2, line)
+      if (spec.width < 3 && modern)
+        assert.ok(b.parts.some((p) => p.color === 0xbc213e || p.color === 0x8f1730))
+      if (/^R(62|68)/.test(spec.model)) assert.ok(lamps.every((p) => p.y < 1.55))
+      if (spec.model === 'R46') assert.ok(lamps.every((p) => p.y > 1.7))
+    }
+    for (const part of b.parts.filter((p) => endShapes[p.shape])) {
+      const geo = endShapes[part.shape]
+      const mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ side: T.DoubleSide }))
+      mesh.position.set(part.x, part.y, part.z)
+      mesh.scale.set(part.width, part.height, part.depth)
+      mesh.updateMatrixWorld()
+      for (const x of [0.645, 0.748, 1.097])
+        for (const y of [2.26, 2.624, 2.88]) {
+          const r = new T.Raycaster(new T.Vector3(x, y, 0.615), new T.Vector3(0, 0, -1))
+          assert.equal(r.intersectObject(mesh).length, 0, spec.model + ' at ' + [x, y].join(','))
+        }
+    }
   }
 })

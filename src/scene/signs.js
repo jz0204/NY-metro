@@ -85,6 +85,34 @@ export function routeSigns(view, p, spec, numbers, prefix = '') {
   const paint = (name, w, h, draw) => view.paint(prefix + name, w, h, draw, !!prefix)
   paint('disc', 256, 256, (c) => {
     fill(c, 0, 0, 256, 256, '#13171b')
+    if (/^R(14|16|17|18)/.test(spec.model)) {
+      const led =
+        spec.model === 'R143'
+          ? '#a6ff7a'
+          : spec.model === 'R188' || spec.model === 'R142A'
+            ? '#ff8c38'
+            : '#ff3a22'
+      c.beginPath()
+      if (p.line.endsWith('X')) {
+        c.moveTo(128, 11)
+        c.lineTo(245, 128)
+        c.lineTo(128, 245)
+        c.lineTo(11, 128)
+        c.closePath()
+      } else c.arc(128, 128, 107, 0, Math.PI * 2)
+      c.strokeStyle = led
+      c.shadowColor = led
+      c.shadowBlur = 12
+      c.lineWidth = 11
+      c.stroke()
+      text(c, bullet(p.line), 128, 141, p.line.endsWith('X') ? 146 : 172, led, 'center', 154)
+      c.shadowBlur = 0
+      for (let i = 0; i < 256; i += 6) {
+        fill(c, 0, i, 256, 1.38, '#191412')
+        fill(c, i, 0, 1.38, 256, '#191412')
+      }
+      return
+    }
     badge(c, p.line, 128, 128, 124)
     if (spec.model.startsWith('R211')) {
       for (let y = 0; y < 256; y += 5) fill(c, 0, y, 256, 0.81, '#171819')
@@ -139,6 +167,16 @@ export function trainSigns(view) {
     floor.wrapS = floor.wrapT = RepeatWrapping
     doorwayLabels(view.paint.bind(view))
   }
+  view.paint('medallion', 256, 256, (c) => {
+    fill(c, 0, 0, 256, 256, '#17191c')
+    c.beginPath()
+    c.arc(128, 128, 121, 0, Math.PI * 2)
+    c.fillStyle = '#f0f1f5'
+    c.fill()
+    text(c, 'MTA', 128, 99, 72, '#153e7b', 'center', 154)
+    text(c, 'New York City', 128, 153, 26, '#21242b', 'center', 198)
+    text(c, 'Subway', 128, 184, 26, '#21242b', 'center', 192)
+  })
   view.paint('flag', 300, 160, (c) => {
     fill(c, 0, 0, 300, 160, '#fff')
     for (let i = 0; i < 13; i += 2) fill(c, 0, (i * 160) / 13, 300, 160 / 13, '#c92731')

@@ -68,7 +68,11 @@ export const packedVertex = `
     coord=surface.z>7.5?world:vec3(p.xy,p.z+distanceAlong);
     properties=surface.z>7.5?vec3(surface.xy,2.):surface.xyz;
     tint=shade;
-    texUV=uv;
+    #ifdef TIMBER
+      texUV=vec2((coord.z-distanceAlong)/2.54,coord.x*.52+coord.y*.632);
+    #else
+      texUV=uv;
+    #endif
     gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(-d),1.);
   }
 `

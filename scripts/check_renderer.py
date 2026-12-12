@@ -72,8 +72,25 @@ def inspect(page, origin, quality):
         const py=canvas.clientHeight*.5*(1-up/(distance*m))
         if(v.hit(px,py)!==switches[i][0])throw Error('Switch hit test failed for '+i)
       }
+      const w=s.walker
+      if(!w.placeOutside(true))throw Error('Cannot stand on platform')
+      const pl=w.platform
+      w.x=pl.side*(pl.edge+1.02)
+      for(w.z=5;w.z<148;w.z+=.25)if(w.besideBench)break
+      const [place]=w.benchNear()
+      w.z=s.d-4*place.bay+.859
+      w.face(pl.side*Math.PI*.5,Math.atan2(1.602-w.eyeHeight,1.718))
+      const bench=draw()
+      if(v.hit(canvas.clientWidth*.5,canvas.clientHeight*.5)!=='seat')
+        throw Error('The platform bench is not clickable')
+      if(!w.seat(v.seatTarget)||!w.sitting)throw Error('Could not take a seat')
+      if(!s.letGo())throw Error('Cannot release the train')
+      const position=w.localZ
+      s.advance(13)
+      if(Math.abs(w.localZ-position)>.001)throw Error('The seat moved with the train')
+      const departing=draw()
       v.dispose()
-      return {tunnel,station}
+      return {tunnel,station,bench,departing}
     }""", quality)
 
 

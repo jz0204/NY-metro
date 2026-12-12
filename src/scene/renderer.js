@@ -1,4 +1,5 @@
 import { islandBoarding } from '../encounters.js'
+import { endShapes } from './ends.js'
 import { r211Shapes } from './r211.js'
 import { switchHit, updatePanel, wiperAngle, cabVertex } from '../cab.js'
 import { illumination } from '../sky'
@@ -113,6 +114,9 @@ const vertex = `
     properties=surface.xyz;
     tint=instanceColor;
     texUV=uv;
+    #ifdef TIMBER
+      texUV=vec2((coord.z-distanceAlong)/2.54,coord.x*.52+coord.y*.632);
+    #endif
     #ifdef CERAMIC
       vec3 boxSize=sqrt(scales);
       float along=abs(normal.x)>.9?boxSize.z:boxSize.x;
@@ -147,6 +151,7 @@ const geometries = {
   seal: weatherseal(),
   bench: seatPan(false),
   ...r211Shapes,
+  ...endShapes,
   bucket: seatPan(true),
   crown: crown(),
   canopy: foliage(96),
@@ -303,7 +308,7 @@ export class View {
             ? [0.43, 0.148, 0.036]
             : operation.spec.model.startsWith('R211')
               ? [0.018, 0.054, 0.17]
-              : [0.062, 0.207, 0.381]),
+              : [0.26, 0.318, 0.472]),
         ),
       },
       platformSide: { value: 1 },
@@ -384,7 +389,7 @@ export class View {
         const texture = this.loader.load(asset('/img/' + (glass ? 'mat3' : image) + '.webp'), () => {
           this.dirty = true
         })
-        if (image.startsWith('block') || ['mat1', 'mat3', 'skin3', 'skin2', 'mat0'].includes(image))
+        if (image.startsWith('block') || ['mat1', 'mat3', 'skin3', 'skin2', 'mat0', 'oak'].includes(image))
           texture.wrapS = texture.wrapT = T.RepeatWrapping
         texture.anisotropy = 4
         this.images.set(image, texture)
@@ -406,11 +411,13 @@ export class View {
         mat2: '.0045',
         mat3: '.00024',
         tactile: '.008',
+        oak: '.0033',
       }
       if (bump[image]) defines.BUMP = bump[image]
       if (image === 'skin3' || image === 'mat3') defines.STAINLESS = 1
       if (image === 'skin2' || image === 'blueFloor') defines.CAR_FLOOR = 1
       if (image === 'mat1') defines.CERAMIC = 1
+      if (image === 'oak') defines.TIMBER = 1
       if (image === 'leaves') defines.FOLIAGE = 1
       if (image.startsWith('block')) {
         defines.FACADES = 1
@@ -515,6 +522,18 @@ export class View {
     )
       return 'door'
     if (w.outside) {
+      const top = (1.604 - y) / dy
+      const back = (side * (w.platform.edge + 3.019) - x) / dx
+      for (const distance of [top, back]) {
+        if (!(distance > 0 && distance < 4.357)) continue
+        const h = y + dy * distance
+        if (h < 1.574 || h > 2.144) continue
+        const [place, gap] = w.benchNear(x + dx * distance, z + dz * distance)
+        if (gap < 0.482) {
+          this.seatTarget = place
+          return 'seat'
+        }
+      }
       const t = (side * (w.platform.edge + w.platform.width + 0.115) - x) / dx
       if (t > 0 && t < 3.25 && y + dy * t > 1.1 && y + dy * t < 3.1 && islandBoarding(s, z + dz * t, 0.64))
         return 'adjacent'

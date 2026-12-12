@@ -160,8 +160,57 @@ export class Walker {
   placeNear(x, z) {
     return nearestPlace(this.places, x, z - this.car * this.train.spec.length)
   }
+  // There is a bench in every fifth clear structural bay. Keep
+  // the stopping position out of the seat coordinates: the train can leave
+  // while the player remains behind. Platform z = marker - 4 * bay.
+  benchNear(x = this.x, z = this.z) {
+    if (this.area !== 'platform') return [null, Infinity]
+    const s = this.train,
+      p = this.platform
+    const bay = 5 * Math.round(((s.d - z) / 4 - 3) / 5) + 3
+    const local = p.marker - bay * 4
+    if (bay < 0 || local < -p.pad + 1.91 || local > p.rear - 1.91) return [null, Infinity]
+    const hall = concourse(p, s.p.raised?.[s.stationIndex], local)
+    if (hallSection(hall, local)) return [null, Infinity]
+    const base = s.d - bay * 4
+    const offset = z - base
+    const along = Math.sign(offset || 1) * (Math.abs(offset) < 0.577 ? 0.294 : 0.859)
+    const place = {
+      x: p.side * (p.edge + 2.738),
+      bay,
+      along,
+      yaw: -p.side * (PI * 0.5 + 0.262 * Math.sign(along)),
+    }
+    return [place, Math.hypot(x - place.x, offset - along)]
+  }
+  get besideBench() {
+    return this.area === 'platform' && (this.sitting || this.benchNear()[1] <= 3)
+  }
+  bench(target) {
+    if (this.area !== 'platform') return false
+    const p = this.platform
+    if (this.sitting) {
+      this.x = p.side * (p.edge + 1.473)
+      this.sitting = false
+      return true
+    }
+    const [nearest, range] = this.benchNear()
+    const place = target ?? nearest
+    if (!place || (!target && range > 3)) return false
+    const z = this.train.d - 4 * place.bay + place.along
+    const [at, gap] = this.benchNear(place.x, z)
+    if (!at || gap > 0.02 || Math.hypot(this.x - place.x, this.z - z) > 4.812) return false
+    this.stop()
+    this.x = place.x
+    this.z = z
+    this.face(place.yaw, -0.043)
+    this.bend = 0
+    this.crouch = false
+    this.sitting = true
+    return true
+  }
   seat(target) {
-    if (this.outside) return
+    if (this.outside) return this.bench(target)
     const side = this.x < 0 ? -1 : 1
     if (this.sitting) {
       this.x = side * (this.mixed ? 0.295 : 0.39)

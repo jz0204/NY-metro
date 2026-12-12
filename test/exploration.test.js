@@ -290,3 +290,68 @@ test('Crouching smoothly lowers the eyes and reduces walking speed without cross
   w.update(0.51)
   assert.ok(w.eyeHeight > y - 0.03)
 })
+
+test('Watch trains arrive and leave from a bench, then stand up and walk', () => {
+  for (const id of ['723', '721', '712']) {
+    const s = trainAt(id),
+      w = s.walker
+    w.placeOutside(true)
+    const { side, edge } = w.platform
+    w.x = side * (edge + 1.42)
+    for (w.z = 1; w.z < 126; w.z += 0.12) if (w.besideBench) break
+    assert.ok(w.besideBench, id)
+    const h = w.eyeHeight
+    assert.ok(w.seat())
+    assert.ok(w.sitting && w.outside && w.eyeHeight < h)
+    const z = w.localZ
+    const x = w.x
+    assert.ok(s.letGo())
+    for (let j = 0; j < 800; j++) {
+      s.advance(0.1)
+      assert.ok(w.sitting && Math.abs(w.localZ - z) < 0.001)
+      assert.equal(w.x, x)
+    }
+    assert.equal(s.visit.kind, 'empty')
+    assert.ok(s.lookForTrain(70))
+    s.advance(20)
+    assert.ok(Math.abs(w.localZ - z) < 0.001)
+    s.skipWait()
+    for (let j = 0; j < 600 && !w.canCross; j++) s.advance(0.1)
+    assert.ok(w.canCross)
+    assert.ok(w.sitting && Math.abs(w.localZ - z) < 0.001)
+    w.face(0)
+    move(w, 'KeyW', 1)
+    assert.equal(w.area, 'platform')
+    assert.ok(!w.sitting && w.x * side < edge + 1.65)
+    assert.ok(w.localZ < z - 1.52)
+  }
+})
+
+test('A platform bench has four targets and does not pull people out of stairwells', () => {
+  const s = trainAt('723'),
+    w = s.walker
+  w.placeOutside(true)
+  const { side, edge } = w.platform
+  w.x = side * (edge + 1.209)
+  for (w.z = 1; w.z < 116; w.z++) if (w.besideBench) break
+  const [place] = w.benchNear()
+  assert.ok(place)
+  const z = s.d - place.bay * 4
+  const seated = new Set()
+  for (const off of [-0.87, -0.29, 0.29, 0.87]) {
+    const [target, gap] = w.benchNear(side * (edge + 2.75), z + off)
+    assert.ok(gap < 0.021)
+    w.z = z + off
+    assert.ok(w.seat(target))
+    seated.add(w.z)
+    assert.ok(w.seat())
+  }
+  assert.equal(seated.size, 4)
+  w.area = 'stairs'
+  assert.equal(w.seat(place), false)
+  assert.ok(!w.sitting)
+  w.area = 'platform'
+  w.z = z + 7.01
+  assert.equal(w.seat(place), false)
+  assert.equal(w.seat(), false)
+})

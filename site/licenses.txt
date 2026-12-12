@@ -368,6 +368,8 @@ In the simulation, `src/crossSections.js` combines nearby parallel service patte
 
 The relief maps in `img/relief-*.webp` use normal, roughness and occlusion channels from four [CC0](https://polyhaven.com/license) Poly Haven materials. [Blue Metal Plate](https://polyhaven.com/a/blue_metal_plate) supplies the grain of the rolled metal, [Concrete Floor Worn 001](https://polyhaven.com/a/concrete_floor_worn_001) the slab wear, [Concrete Layers](https://polyhaven.com/a/concrete_layers) the tunnel surface and [Gravel Floor](https://polyhaven.com/a/gravel_floor) the track bed. See `scripts/relief.mjs` for the channel packing and the original file checksums.
 
+The wood grain on the platform benches uses a lightened, compressed copy of [Wood Table Worn](https://polyhaven.com/a/wood_table_worn) from Poly Haven (CC0).
+
 ## Skyline, rivers and bridges
 
 `scripts/landmarks.py` reads the same OSM extract. The additional yard, spur and siding ways are used for the perpendicular track samples in `railway.gz`. They are excluded from passenger service patterns.

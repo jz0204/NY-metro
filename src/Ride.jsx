@@ -65,7 +65,7 @@ const walkKeys = [
   ['Drag / ← →', 'Look around'],
   ['L', 'Free look with mouse'],
   ['E', 'Board or step out'],
-  ['V', 'Sit or stand up'],
+  ['V', 'Sit in the car or on a platform bench'],
   ['4 / 5', 'Sit facing a left or right window'],
   ['Z', 'Crouch or stand'],
   ['T', 'Transfers at this station'],
@@ -284,7 +284,8 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
     changeCamera('Passenger')
   }
   const stand = (target) => {
-    if (!walker.outside) walker.seat(target)
+    if (walker.seat(target) === false && walker.area === 'platform')
+      s.message('Walk closer to a wooden bench')
   }
   const windowSeat = (side, z) => {
     if (walker.outside) return
@@ -723,7 +724,7 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
               <span>{locked ? 'L to release mouse' : 'Drag to look'}</span>
             </div>
             <div>
-              {!walker.outside && (
+              {(!walker.outside || walker.besideBench) && (
                 <button onClick={action(stand)} title="Sit or stand (V)">
                   {walker.sitting ? <Footprints /> : <Armchair />}
                   {walker.sitting ? 'Stand' : 'Sit'}
@@ -759,10 +760,12 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
                   <button className="transferButton" title="Transfers (T)" onClick={() => transfer(true)}>
                     <Shuffle /> Transfer
                   </button>
-                  <button className="frontButton" title="Train front (X)" onClick={platform}>
-                    <Footprints />
-                    Train front
-                  </button>
+                  {!walker.besideBench && (
+                    <button className="frontButton" title="Train front (X)" onClick={platform}>
+                      <Footprints />
+                      Train front
+                    </button>
+                  )}
                 </>
               ) : (
                 <button className="illuminated" onClick={action(takeControl)}>

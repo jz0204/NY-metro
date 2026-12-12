@@ -336,6 +336,54 @@ function opposite(b, loc, i, face, style, sign, panels, near) {
     for (const j of [-0.82, 0.82]) b.box(x, 1.296, j, 0.38, 0.378, 0.102, steel, 0.494)
   }
 }
+// Four longitudinal wooden slats on the back and five on the seat.
+// The joint between the two halves is aligned with the column.
+function timberBench(b, x, near) {
+  const paint = 0x353d41
+  const dark = 0x222526
+  for (const side of [-1, 1]) {
+    const z = 0.846 * side
+    b.box(x + 0.019, 1.303, z, 0.311, 0.334, 0.058, paint, 0.47)
+    b.box(x + 0.015, 1.126, z, 0.414, 0.053, 0.157, dark, 0.46)
+    b.box(x, 1.504, z, 0.481, 0.056, 0.07, dark, 0.42)
+    b.box(x + 0.238, 1.852, z, 0.054, 0.643, 0.066, paint, 0.49, 0, '', 0, 0, -0.145)
+    if (near) {
+      for (const dx of [-0.139, 0.139]) {
+        b.pole(x + dx, 1.166, z, 0.044, 0.029, steel, 0.76)
+        b.pole(x + dx, 1.152, z, 0.074, 0.009, steel, 0.71)
+      }
+      b.box(x - 0.038, 1.346, z, 0.076, 0.221, 0.081, 0x525759, 0.54)
+      b.box(x - 0.038, 1.32, z, 0.044, 0.141, 0.084, 0x2a2e2d, 0.33)
+    }
+  }
+  const stains = [0xd9c1a3, 0xffeac8, 0xe3d4b4, 0xf2dfcc, 0xf4ceab]
+  for (let j = 0; j < 5; j++) {
+    const dx = -0.219 + j * 0.102
+    const y = 1.57 - 0.016 * Math.sin((Math.PI * j) / 4)
+    b.box(x + dx, y, 0, 0.094, 0.072, 2.365, stains[j], 0.12, 0, 'oak')
+    if (!near) continue
+    for (const sign of [-1, 1]) {
+      b.pole(x + dx, y + 0.0367, sign * 0.847, 0.014, 0.003, 0x5e5751, 0.79)
+      b.pole(x + dx, y + 0.0371, sign * 0.847, 0.008, 0.004, 0x3d4246, 0.76)
+    }
+  }
+  for (let j = 0; j < 4; j++) {
+    const y = 1.667 + j * 0.131
+    const dx = 0.17 + 0.019 * j
+    b.box(x + dx, y, 0, 0.072, 0.121, 2.356, stains[4 - j], 0.137, 0, 'oak', 0, 0, -0.143)
+    if (near)
+      for (const sign of [-1, 1]) {
+        b.pole(x + dx - 0.037, y, sign * 0.847, 0.015, 0.009, 0x555753, 0.72, 0, Math.PI / 2)
+      }
+  }
+  for (const z of [-1.173, 0, 1.173]) {
+    b.box(x - 0.011, 1.782, z, 0.374, 0.036, 0.046, paint, 0.53)
+    b.box(x - 0.183, 1.682, z, 0.039, 0.177, 0.044, paint, 0.49)
+    b.box(x - 0.079, 1.614, z, 0.267, 0.044, 0.048, paint, 0.51)
+    b.pole(x - 0.17, 1.756, z, 0.033, 0.09, paint, 0.57, 0, 0.661)
+    b.box(x - 0.005, 1.804, z, 0.345, 0.014, 0.043, 0x5a5e61, 0.617)
+  }
+}
 function platform(b, i, location, near) {
   const { view } = b,
     { sim } = view,
@@ -473,12 +521,7 @@ function platform(b, i, location, near) {
       b.box(edge + 1.15, 3.638, 0, 2.1, 0.458, 0.153, 0xffffff, 0, 0.89, panels.board)
       for (const dir of [-1, 1]) b.pole(edge + 1.15 + 0.845 * dir, 4.21, 0, 0.027, 0.83, steel)
     }
-    if (i % 5 === 3) {
-      for (const side of [-1, 1]) b.box(x + 0.73, 1.34, 0.87 * side, 0.42, 0.44, 0.065, steel, 0.53)
-      for (let j = 0; j < 5; j++) b.box(x + 0.48 + 0.09 * j, 1.57, 0, 0.082, 0.075, 2.4, 0x986441, 0.16)
-      for (let j = 0; j < 4; j++) b.box(x + 0.91, 1.643 + j * 0.144, 0, 0.11, 0.119, 2.4, 0x945731, 0.14)
-      for (const side of [-1, 0, 1]) b.box(x + 0.68, 1.745, side * 1.17, 0.37, 0.044, 0.051, steel, 0.65)
-    }
+    if (i % 5 === 3 && z >= -pl.pad + 1.91 && z <= pl.rear - 1.91) timberBench(b, edge + 2.8, near)
     if (i % 5 === 2 && Math.abs(z) > 13) {
       b.box(x, 2.14, 0, 0.56, 2.06, 0.29, 0x202529, 0.27)
       b.box(x, 2.203, 0, 0.504, 1.82, 0.325, 0x536368, 0.21, 0, 'skin3')

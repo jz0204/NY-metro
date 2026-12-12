@@ -15,7 +15,7 @@ Try **Open gangway** to board a five-car R211T on the G at Bedford–Nostrand Av
 - **Track detail** zooms in on the selected train. Follow individual cars along the route, see mapped platforms, or select an entrance to inspect its station. Toggle the tracks and entrances layer in **Map layers**.
 - **Entrances & exits** on the station panel shows street access points. Select one to mark it on the map. For a station with multiple entrances, the exit signs in the mezzanines use the street names near each simulated path to the surface. Walk through the fare gates and press **E** to return to the corresponding exit on the map.
 - **Ride** boards at the estimated position of the selected train. The simulator operates it. Choose **Drive** to take over.
-- **Walk** starts on the platform at the selected stop with the doors held open. Explore the platform, go up or down the stairs to the fare gates, inspect the train from the platform, or walk through an open doorway. The train waits for you. You can board a different car.
+- **Walk** starts on the platform at the selected stop with the doors held open. Explore the platform, go up or down the stairs to the fare gates, inspect the train from the platform, or walk through an open doorway. The train waits for you. You can board a different car. Click a wooden bench or press **V** near one to sit. Press **G** to watch the train leave. Move to stand up.
 - **Across the platform** on an island, face an open train at the far edge. Its route and destination appear in the HUD. Walk through a doorway, click it or press **E** to board that train. This requires an open car on the same mapped island platform. Use **Transfer** for other platforms.
 - **Transfer** shows the next available departure in each direction at this station complex. Choose **Meet now** to start beside an open train or **Wait for arrival** to wait on the platform using the latest forecast. Press **E** to skip the wait and watch the approach. You can let a train leave and stay on the platform, then pick another departure. The walk between connecting platforms is skipped. Practice runs are available when a service has no reported departures.
 - **Drive** puts you at the controls. Close the doors, wait for the interlock, and move the combined lever toward power. Return to coast or move into brake to slow down. Open the doors within 7 metres of the stop marker. Brake assist is on by default. Switch it off in the controls menu to handle the full approach.
@@ -29,7 +29,7 @@ Try **Open gangway** to board a five-car R211T on the G at Bedford–Nostrand Av
 | Drag / double-click / scroll | Look around / recenter / zoom |
 | L | Toggle free mouse look in supported desktop browsers |
 | E | Board, step out, hold at the next stop or exit at the fare gates |
-| V | Sit or stand in the passenger car |
+| V | Sit or stand in a passenger car or next to a platform bench |
 | 4 / 5 | Take a left or right window seat. You can also click the window |
 | Z | Crouch or stand while exploring on foot |
 | T | Open or close transfers while on the platform or in the mezzanine |
@@ -51,6 +51,8 @@ Look down from the driver's seat to toggle any of the eight switches above the h
 
 On R46, R62 and R68 family trains, a clip holds a paper run card with local arrival and departure times beside the analog speedometer. The two needles on the air gauge show approximate brake pipe and cylinder pressure. Newer cabs have an electronic stop display. Both layouts use a simplified combined controller and indicate the door interlock once the panels finish closing.
 
+Each train family has a different arrangement of front lights and route displays. The R62 and R68 families have vertically stacked lamps and a sign behind the non-driving window. The R46 has horizontal pairs of lights. R142 and R188 trains have red lamp housings and an illuminated route above the center door. The R143, R160 and R179 share a black front panel. Route displays and markings are illustrations, and the shapes and controls are simplified.
+
 On the R211A, R211S and R211T look for the diagonal light clusters, the destination sign above the front door and the route display behind the windshield. From the passenger compartment, green jamb lights mark open doors and turn red while closing. The connectors on the G include solid and pleated side panels depending on the selected car set.
 
 Headphones bring out the differences between riding in a moving car, hearing a train approach on a platform and walking up the stairs. Motor pitch, rail contacts, curve squeal and braking follow the vehicle. The bell, door motion and latch are separate cues. Use the sound button to mute the game or the controls menu to turn off announcements.
@@ -63,7 +65,7 @@ Use Node.js 24 LTS and npm. Maps, train textures, speech clips and the base time
 
 To rebuild the library of 22 synthesized effects, run `python3 scripts/foley.py` with NumPy and SciPy installed. The script writes `public/transit.wav` and the cue index in `src/foley.json`. No audio downloads are required.
 
-The detailed renderer casts shadows from the sun, overhead platform strips or car lights and renders the station in the train windows and brushed metal. The lighter renderer skips these extra passes. Both include the train's moving doors and indicator lights. To rebuild the four packed surface textures from [Poly Haven scans](public/map-data.md#surface-textures), install curl and ImageMagick with WebP support and run `npm run materials`.
+The detailed renderer casts shadows from the sun, overhead platform strips or car lights and renders the station in the train windows and brushed metal. The lighter renderer skips these extra passes. Both include the train's moving doors and indicator lights. To rebuild the four packed surface textures and the platform bench material from [Poly Haven scans](public/map-data.md#surface-textures), install curl and ImageMagick with WebP support and run `npm run materials`.
 
 ```sh
 npm ci
@@ -72,7 +74,7 @@ npm run dev
 
 The default development port is 5173. Run `npm test` for the network, walking, train operation and forecast tests. Run `npm run build` followed by `npm start` for a production preview on port 4173. Both servers include a read-only proxy for eight public MTA GTFS Realtime feeds. No API key is needed.
 
-For an optional WebGL check, leave the development server running and run `python3 scripts/check_renderer.py` with Playwright and Chromium installed. It checks the first frame of an in-tunnel start, a platform stop and all eight clickable cab switches in both renderers.
+For an optional WebGL check, leave the development server running and run `python3 scripts/check_renderer.py` with Playwright and Chromium installed. It checks the first frame of an in-tunnel start, a platform stop, all eight cab switches and a platform seat during departure in both renderers.
 
 ### Package the browser game
 

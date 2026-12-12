@@ -1,4 +1,5 @@
-import { r211Face, doorLamps } from './r211.js'
+import { trainFace } from './ends.js'
+import { doorLamps } from './r211.js'
 import { Batch } from './renderer'
 import { bayLayout } from '../seating.js'
 import { ceilingTrim, trimBay, architrave } from './fittings'
@@ -24,62 +25,6 @@ function truck(b, w, z) {
   }
 }
 
-function frontHardware(b, w, side, old) {
-  const x = (w + 0.36) * side * 0.5
-  const rear = b.reverse,
-    lens = rear ? 0xff2014 : 0xfff2c7
-  // Separate bezels, marker lamps and the rolled seam at the skirt.
-  {
-    if (old) {
-      b.round(x, 1.557, -0.114, 0.573, 0.367, 0.093, 0x262625, 0.47)
-      b.round(x, 1.558, -0.17, 0.536, 0.327, 0.029, 0x111012, 0.33)
-    }
-    const f = x + side * (old ? 0.084 : 0),
-      z = old ? -0.071 : 0
-    b.disc(f, 1.567, z - 0.1, 0.342, 0x25282b, 0, 0.52, 0.077)
-    b.disc(f, 1.567, z - 0.147, 0.299, 0xaca9a2, 0, 0.93, 0.03)
-    b.disc(f, 1.567, z - 0.165, 0.262, 0x242326, 0, 0.39, 0.013)
-    b.disc(f, 1.567, z - 0.18, 0.221, lens, rear ? 1.16 : 1.58)
-    for (let j = 0; j < 8; j++) {
-      const a = j * 0.25 * pi
-      b.disc(f + 0.14 * Math.cos(a), 1.567 + 0.14 * Math.sin(a), z - 0.166, 0.013, 0x27282d, 0, 0.59, 0.007)
-    }
-    const lamp = x - side * (old ? 0.163 : 0.273)
-    b.disc(lamp, 1.588, z - 0.134, 0.159, 0x2a2725, 0, 0.61, 0.065)
-    b.disc(lamp, 1.588, z - 0.172, 0.133, 0x601515, 0.29, 0.39)
-    b.disc(lamp, 1.588, z - 0.185, 0.092, 0xa4221d, 0.26, 0.37)
-    b.disc(x, 1.221, -0.103, 0.047, 0x232328, 0, 0.42)
-  }
-  if (!rear) b.add('plane', x, 1.567, -0.294, 1.49, 1.49, 1, 0xffd89d, 0, 1, 'halo', 0, pi)
-  if (!old) b.disc(x + side * 0.279, 3.184, -0.112, 0.076, 0x961014, 0.72)
-  // Windshield gasket and riveted cover plates.
-  b.add('sash', x, 2.558, -0.096, w - 0.576, 1.04, 0.032, old ? 0x303031 : 0x121517, 0.27)
-  b.box(x, 2.045, -0.113, w - 0.51, 0.022, 0.031, 0x7e7c7b, 0.59)
-  b.disc(x, 2.127, -0.146, 0.047, 0x17191a, 0, 0.38)
-  for (let k = 0; k < 5; k++) {
-    const ox = x + side * (k - 2) * 0.153
-    b.disc(ox, 1.126, -0.109, 0.015, 0x767978, 0, 0.78, 0.017)
-    b.disc(ox, 1.971, -0.102, 0.015, 0x929497, 0, 0.74, 0.014)
-  }
-  const edge = w - 0.107
-  b.round(
-    side * edge,
-    2.37,
-    0.031,
-    0.18,
-    2.001,
-    0.246,
-    old ? metal : 0x23272d,
-    0.42,
-    0,
-    old ? 'skin3' : '',
-    0,
-    -0.29 * side,
-  )
-  b.box(side * (edge + 0.074), 2.254, 0.162, 0.023, 2.21, 0.019, 0x353433, 0.53)
-  for (let j = 0; j < 6; j++) b.disc(edge * side, 1.333 + j * 0.366, -0.084, 0.017, 0xc4c3b9, 0, 0.67)
-  runningGear(b, side)
-}
 function runningGear(b, side) {
   // Coupler, truck hoses, guards and the rubber tread below the storm door.
   b.box(side * 0.232, 0.888, -0.257, 0.097, 0.177, 0.41, 0x36343a, 0.4)
@@ -102,72 +47,9 @@ function runningGear(b, side) {
   b.box(side * 0.743, 0.407, -0.072, 0.083, 0.41, 0.098, 0x423b38, 0.44, 0.0, 'skin3', -0.361)
   b.box(side * 0.741, 0.34, -0.108, 0.231, 0.094, 0.137, 0x262629, 0.29)
 }
-function nose(b, w, old, newest) {
-  if (newest) {
-    r211Face(b, w)
-    for (const side of [-1, 1]) runningGear(b, side)
-    return
-  }
-  const body = old ? metal : 0x282d34
-  b.group = 4
-  b.round(0, 1.51, 0.025, w * 1.96, 0.9, 0.21, metal, 0.34, 0, 'mat3')
-  b.round(0, 3.245, 0.06, w * 1.92, 0.431, 0.25, body, 0.3, 0, old ? 'mat3' : '')
-  b.box(0, 1.11, 0.01, w * 1.86, 0.13, 0.2, 0x42464f, 0.73)
-  b.box(0, 0.76, -0.15, 0.33, 0.31, 0.61, 0x39373b, 0.55)
-  b.box(0, 0.73, -0.49, 0.49, 0.25, 0.15, 0x27292e, 0.47)
-  b.box(0, 0.37, 0, w * 1.69, 0.21, 0.11, 0x343537, 0.46)
-  for (const side of [-1, 1]) {
-    const x = (side * (w + 0.36)) / 2,
-      glass = w - 0.53
-    b.box(x, 2.006, 0.018, w - 0.39, 0.29, 0.2, body, 0.26)
-    b.box(side * (w - 0.121), 2.56, 0.057, 0.15, 1.5, 0.22, body, 0.32)
-    b.box(side * 0.402, 2.59, 0, 0.095, 1.35, 0.21, body, 0.69)
-    b.box(x, 3.06, -0.009, glass, 0.105, 0.14, black, 0.31)
-    b.box(x, 2.048, -0.038, glass, 0.095, 0.14, black, 0.31)
-    b.box(side * (w - 0.193), 2.55, 0.002, 0.043, 1.025, 0.17, black, 0.33)
-    b.box(side * 0.461, 2.55, 0.005, 0.033, 1.025, 0.17, black, 0.31)
-    if (side < 0) b.round(x, 2.542, -0.011, glass, 1.009, 0.057, 0x111821, 0.46)
-    b.add('plane', x, 2.53, -0.085, glass, 1, 1, 0xffffff, 0.015, 0, 'glass')
-    // Wiper blade, circular headlamp, rubber gasket, marker lamp and salvage plate.
-    if (!b.visitor && !b.reverse && side > 0) b.slide = 3
-    b.box(x + side * 0.191, 2.489, -0.144, 0.019, 0.713, 0.017, black, 0.29, 0, '', 0, 0, -side * 0.215)
-    b.box(x + side * 0.093, 2.303, -0.156, 0.016, 0.431, 0.018, 0x303538, 0.49, 0, '', 0, 0, -side * 0.451)
-    b.disc(x + side * 0.187, 2.495, -0.162, 0.036, 0x242628, 0, 0.37)
-    b.slide = 0
-    frontHardware(b, w, side, old)
-  }
-  b.round(0, 2.258, -0.092, 0.807, 2.318, 0.137, metal, 0.4, 0, 'mat3')
-  b.round(0, 2.264, -0.176, 0.704, 2.18, 0.087, black, 0.35)
-  b.round(0, 2.264, -0.217, 0.67, 2.133, 0.068, metal, 0.44, 0, 'mat3')
-  b.round(0, 2.58, -0.268, 0.501, 0.792, 0.023, rubber, 0.58)
-  b.round(0, 2.575, -0.289, 0.435, 0.711, 0.014, 0x192229, 0.44)
-  b.add('plane', 0, 2.575, -0.299, 0.43, 0.694, 1, 0xffffff, 0.24, 0, 'glass')
-  b.box(0, 3.122, -0.247, 0.491, 0.016, 0.047, 0x535456, 0.78)
-  b.box(-0.231, 2.063, -0.254, 0.044, 0.122, 0.021, 0x363637, 0.45)
-  b.box(-0.164, 2.064, -0.274, 0.156, 0.036, 0.052, 0x838380, 0.95)
-  b.box(0, 1.218, -0.251, 0.544, 0.121, 0.02, 0x858581, 0.43, 0, 'skin3')
-  b.box(0, 1.071, -0.169, 0.827, 0.047, 0.294, 0x6c6762, 0.42)
-  for (let i = 0; i < 12; i++) b.box((i - 5.5) * 0.061, 1.094, -0.199, 0.014, 0.009, 0.23, 0x99938e, 0.44)
-  for (const dir of [-1, 1]) {
-    for (let i = 0; i < 9; i++)
-      b.disc(0.309 * dir, 1.312 + i * 0.225, -0.256, 0.014, 0x676661, 0, 0.73, 0.009)
-    for (const y of [1.334, 2.082]) b.box(0.397 * dir, y, -0.193, 0.049, 0.063, 0.109, 0x676361, 0.8)
-  }
-  for (const side of [-1, 1]) b.pole(0.406 * side, 1.693, -0.23, 0.032, 1.044, chrome, 1.3)
-  for (let k = 0; k < 2; k++)
-    for (let i = 0; i <= 22; i++) {
-      const t = (i - 11) / 11
-      b.add('dot', t * 0.416, 1.46 + k * 0.45 + 0.205 * t * t, -0.311, 0.043, 0.035, 0.032, 0x5d6064, 0.82)
-    }
-  if (old) {
-    b.disc(0, 3.208, -0.255, 0.446, black)
-    b.box(0, 3.207, -0.274, 0.36, 0.36, 0.015, 0xffffff, 0, 0.94, 'disc')
-  } else {
-    b.round(0.823, 3.241, -0.105, 0.488, 0.446, 0.047, 0x15191d, 0.4)
-    b.box(0.823, 3.244, -0.134, 0.402, 0.399, 0.013, 0xffffff, 0, 1.03, 'disc')
-    b.box(-0.813, 3.266, -0.12, 0.39, 0.23, 0.014, 0xffffff, 0, 0.31, 'flag')
-    b.box(0.654, 1.835, -0.137, 0.17, 0.17, 0.012, 0xffffff, 0, 0.21, 'logo')
-  }
+function nose(b, w) {
+  trainFace(b, w)
+  for (const side of [-1, 1]) runningGear(b, side)
 }
 function consolePanel(b, old) {
   cockpitLabels(b.view)
@@ -323,7 +205,7 @@ function seats(b, side, w, from, span, old) {
   const center = start + length * 0.5
   const x = side * (w - 0.36)
   const fresh = b.view.sim.spec.model.startsWith('R211')
-  const seat = fresh ? 0x163f76 : 0x3e79ad
+  const seat = fresh ? 0x143974 : 0x7382b9
   // Recessed stainless heater cabinet, kick strip, vent and fastening lip.
   b.box(x, 1.369, center, 0.404, 0.299, length - 0.081, 0xa3a6a7, 0.33, 0, 'skin3')
   b.box(side * (w - 0.564), 1.237, center, 0.023, 0.121, length - 0.062, 0x444542, 0.47)
@@ -362,8 +244,8 @@ function seats(b, side, w, from, span, old) {
     }
   }
   for (const z of [start + 0.022, start + length - 0.022]) {
-    if (fresh) {
-      // Tubular seat dividers with the diagonal rails of the R211.
+    if (!old) {
+      // Tubular seat dividers with diagonal rails.
       const a = side * (w - 0.605)
       b.pole(a, 2.344, z, 0.038, 1.594)
       b.pole(side * (w - 0.148), 2.112, z, 0.033, 1.031)
@@ -431,7 +313,7 @@ function sidePanels(b, w, side, start, end, old, newest, detail) {
       const bay = bayLayout(b.equipment, start, end)
       const center = bay.start + bay.length * 0.5
       const next = side * (w - 0.36)
-      const color = newest ? 0x163f76 : 0x3e79ad
+      const color = newest ? 0x143974 : 0x7382b9
       b.box(next, 1.395, center, 0.446, 0.34, bay.length - 0.046, 0x84898a, 0.43, 0, 'skin3')
       b.box(side * (w - 0.187), 1.831, center, 0.071, 0.45, bay.length - 0.071, old ? 0xa45725 : color, 0.16)
       const n = old ? bay.count : 1
@@ -654,12 +536,12 @@ export function buildTrain(view, other = null, trail = false, active = 1) {
     if (car === cars - 1) {
       b.z = spec.total
       b.reverse = true
-      nose(b, w, old, newest)
+      nose(b, w)
       b.reverse = false
       b.z = car * length
     }
     if (car === 0) {
-      nose(b, w, old, newest)
+      nose(b, w)
       if (detail) consolePanel(b, old)
     } else if (!spec.gangway) b.box(0, 2.262, 0.104, width - 0.116, 2.23, 0.134, metal, 0.42, 0, 'mat3')
     b.group = 3
