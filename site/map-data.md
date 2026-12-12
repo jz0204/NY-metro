@@ -34,6 +34,12 @@ The relief maps in `img/relief-*.webp` use normal, roughness and occlusion chann
 
 The wood grain on the platform benches uses a lightened, compressed copy of [Wood Table Worn](https://polyhaven.com/a/wood_table_worn) from Poly Haven (CC0).
 
+## Commuters
+
+`commuters.gz` and `img/commuters.webp` use [MakeHuman CC0 assets](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md) and the [CC0 system pack](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html). Credits include the MakeHuman community, Data Collection AB, Joel Palmius, Jonas Hauquier and Manuel Bastioni. The fitted meshes, clothing, atlas and movement are assembled by this project. No MakeHuman application code is included.
+
+Each character has a skeleton with 20 joints, two index buffers for near and far views and a shared texture atlas. The simulation uses a local seating and walking model. It only represents a sample of riders in sight. It can hide characters close to the camera or at an occupied seat. No personal or crowding data is requested.
+
 ## Skyline, rivers and bridges
 
 `scripts/landmarks.py` reads the same OSM extract. The additional yard, spur and siding ways are used for the perpendicular track samples in `railway.gz`. They are excluded from passenger service patterns.

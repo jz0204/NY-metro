@@ -25,6 +25,7 @@ Try **Open gangway** to board a five-car R211T on the G at Bedford–Nostrand Av
 - **Drive** puts you at the controls. Close the doors, wait for the interlock, and move the combined lever toward power. Return to coast or move into brake to slow down. Open the doors within 7 metres of the stop marker. Brake assist is on by default. Switch it off in the controls menu to handle the full approach.
 - **Onboard map** shows your run and nearby traffic. Select a station for departures or another train to switch runs.
 - **Express service** can run past local platforms. For example, ride an express 2 from Times Sq–42 St to 72 St and look for the 1 at 59 St–Columbus Circle. Only the scheduled calls count as stops on the train's strip map.
+- **Commuters** walk along the platform and use the open doors. Some sit and read their phones. Choose Automatic, Regular, Light or Off in map settings or the pause menu. Your character has priority at seats and in doorways. The people are simulated locally and do not represent live passenger counts.
 - **Outdoor light** uses the simulated date and time in New York for the sun, sky and city windows. Choose morning, midday, sunset or night in map settings or the pause menu to override it. This leaves the timetable and live data clock alone.
 - The **?** menu has control help, announcements, brake assist, mode switching and a station reset. Tap the time multiplier to cycle through 1×, 2× and 4×. The graphics setting on the main map offers high detail and a lower-cost renderer.
 
@@ -79,7 +80,9 @@ npm run dev
 
 The default development port is 5173. Run `npm test` for the network, walking, train operation and forecast tests. Run `npm run build` followed by `npm start` for a production preview on port 4173. Both servers include a read-only proxy for eight public MTA GTFS Realtime feeds. No API key is needed.
 
-For an optional WebGL check, leave the development server running and run `python3 scripts/check_renderer.py` with Playwright and Chromium installed. It checks the first frame of an in-tunnel start, a platform stop, all eight cab switches and a platform seat during departure in both renderers.
+For an optional WebGL check, leave the development server running and run `python3 scripts/check_renderer.py` with Playwright and Chromium installed. It checks an in-tunnel start, a platform stop, passenger visibility, all eight cab switches and a platform seat during departure in both renderers.
+
+To regenerate the eight commuter models and their texture atlas, install `scripts/requirements-commuters.txt` into a Python 3.12 virtual environment. Run `python3 scripts/commuters.py` with curl available. The script caches a 281 MB clothing and materials archive and the base assets. On systems with GCC, set `CC=gcc CXX=g++` if the meshoptimizer wheel needs compiling.
 
 ### Package the browser game
 

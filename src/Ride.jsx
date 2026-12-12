@@ -1,4 +1,5 @@
 import SkySelect from './SkySelect'
+import CrowdSelect from './CrowdSelect'
 import React, { useState, useRef, useEffect } from 'react'
 import {
   ArrowLeft,
@@ -148,7 +149,18 @@ function status(s) {
   return s.applied > 0.05 ? 'Accelerating' : 'Coasting'
 }
 
-export default function Ride({ data, session, leave, metric, volumeBtn, trafficState, time, enter, setSky }) {
+export default function Ride({
+  data,
+  session,
+  leave,
+  metric,
+  volumeBtn,
+  trafficState,
+  time,
+  enter,
+  setSky,
+  setCrowds,
+}) {
   const [s] = useState(() => new Operation(session))
   const [, refresh] = useState(0)
   const [locked, setLocked] = useState(false)
@@ -896,6 +908,15 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
                     setMode={(value) => {
                       setSky(value)
                       s.sky = value
+                      if (view.current) view.current.dirty = true
+                      repaint()
+                    }}
+                  />
+                  <CrowdSelect
+                    mode={s.crowds}
+                    setMode={(value) => {
+                      setCrowds(value)
+                      s.crowds = value
                       if (view.current) view.current.dirty = true
                       repaint()
                     }}

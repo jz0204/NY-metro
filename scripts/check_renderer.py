@@ -53,6 +53,8 @@ def inspect(page, origin, quality):
         return {mean:sum/(width*height),fraction:light/(width*height)}
       }
       draw()
+      await v.people.ready
+      if(v.people.rigs.length!==8)throw Error('Missing commuter meshes')
       await Promise.all([...v.images.values()].filter(t=>t.image instanceof HTMLImageElement).map(t=>t.image.decode()))
       const tunnel=draw()
       s.reset(index)
@@ -74,6 +76,12 @@ def inspect(page, origin, quality):
       }
       const w=s.walker
       if(!w.placeOutside(true))throw Error('Cannot stand on platform')
+      const platform=draw()
+      if(!v.people.floor.geometry.instanceCount)throw Error('No waiting passengers')
+      s.crowds='off'
+      draw()
+      if(v.people.meshes.some(m=>m.visible))throw Error('Cannot turn off commuters')
+      s.crowds='auto'
       const pl=w.platform
       w.x=pl.side*(pl.edge+1.02)
       for(w.z=5;w.z<148;w.z+=.25)if(w.besideBench)break
@@ -90,7 +98,7 @@ def inspect(page, origin, quality):
       if(Math.abs(w.localZ-position)>.001)throw Error('The seat moved with the train')
       const departing=draw()
       v.dispose()
-      return {tunnel,station,bench,departing}
+      return {tunnel,station,platform,bench,departing}
     }""", quality)
 
 

@@ -1,10 +1,12 @@
 import { islandBoarding } from '../encounters.js'
+import { Crowd } from '../crowd.js'
+import { People } from './commuters.js'
 import { endShapes } from './ends.js'
 import { r211Shapes } from './r211.js'
 import { switchHit, updatePanel, wiperAngle, cabVertex } from '../cab.js'
 import { illumination } from '../sky'
 import { backdrop, landscapes } from './horizon'
-import { riderFrame, positionCars, poses, articulatedShader } from './articulation.js'
+import { riderFrame, positionCars, poses, articulatedShader, project } from './articulation.js'
 import { flatten, packedVertex, motionVertex, motionFragment, Visibility } from './software'
 import { prepareInstances, InstanceVisibility } from './visibility'
 import { sash, weatherseal, crown, tube, seatPan, vaultProfile } from './profiles'
@@ -329,6 +331,8 @@ export class View {
     this.materials = new Map()
     this.runningMaterials = new Map()
     this.loader = new T.TextureLoader()
+    this.crowd = new Crowd(operation, this.passages)
+    if (operation.crowds !== 'off') this.people = new People(this)
     this.headX = 0
     this.headY = 0
     this.dashboard = instruments(this)
@@ -600,7 +604,12 @@ export class View {
       u.skyMix.value.set(day, twilight, lights)
       u.sunlight.value = sun
     }
+    const inhabitants = s.crowds !== 'off'
+    if (inhabitants) this.people ??= new People(this)
+    const animate = inhabitants && this.people.floor && (!front || s.aligned || moving)
     const signature = [
+      s.crowds,
+      animate ? Math.floor(s.clock * (this.low ? 3 : 30)) : 0,
       lightTime,
       panel,
       s.wiperPhase,
@@ -710,6 +719,26 @@ export class View {
       u.oppositeLamps.value.set((neighbor.lo + 0.74) * side, (neighbor.hi - 0.74) * side)
     } else u.oppositeLamps.value.set(0, 0)
     u.trainPresent.value = s.away ? 0 : 1
+    if (this.people?.floor) {
+      const population = this.crowd.list(this.pose, s.crowds, this.low)
+      const t = [0, 0, 0, 0]
+      for (const a of population) {
+        if (a.inside) {
+          const [wx, wz, rx, rz] = riderFrame(frames, spec, a.z)
+          t[0] = wx + rx * a.x
+          t[1] = wz + rz * a.x
+          t[2] = rx
+          t[3] = rz
+        } else project(u.track.value.image.data, a.x, a.z - d, t)
+        a.wx = t[0]
+        a.wz = t[1]
+        const co = Math.cos(a.yaw),
+          si = Math.sin(a.yaw)
+        a.rx = t[2] * co + t[3] * si
+        a.rz = t[3] * co - t[2] * si
+      }
+      this.people.place(population, time)
+    }
     u.doorSide.value = platform.side
     u.doorOpen.value = s.open ? 1 : 0
     u.platform.value = location.station ? 1 : 0
@@ -793,6 +822,7 @@ export class View {
     this.uniforms.track.value.dispose()
     this.platformGlass?.dispose()
     this.shadows?.dispose()
+    this.people?.dispose()
     this.reflections?.dispose()
     this.lens.dispose()
     this.renderer.dispose()

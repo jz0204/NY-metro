@@ -17,6 +17,7 @@ export class Operation {
     this.spec = vehicleSpec(this.p.line)
     this.clock = session.boarding?.clock ?? at
     this.sky = session.sky ?? 'local'
+    this.crowds = session.crowds ?? 'auto'
     this.traffic = session.traffic ?? []
     this.report = train.live ? train : null
     this.playback = session.explore != null || !train.live

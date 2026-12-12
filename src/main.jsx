@@ -1,4 +1,5 @@
 import SkySelect from './SkySelect'
+import CrowdSelect from './CrowdSelect'
 import { journeys, startJourney } from './journeys'
 import { skies } from './sky'
 import { connectInfrastructure } from './infrastructure'
@@ -553,6 +554,7 @@ function App({ data }) {
   const [metric, setMetric] = useState(false)
   const [quality, setQuality] = useState('auto')
   const [sky, setSky] = useState('local')
+  const [crowds, setCrowds] = useState('auto')
   const [muted, setMuted] = useState(false)
   const [volume, setVolume] = useState(0.6)
   const [fullscreen, full] = useState(false)
@@ -738,6 +740,7 @@ function App({ data }) {
     setSession({
       train: chosen,
       quality,
+      crowds,
       sky: journey?.sky ?? sky,
       windowSeat: journey?.side,
       mode: mode === 'drive' ? 'drive' : 'ride',
@@ -764,7 +767,7 @@ function App({ data }) {
       <Suspense fallback={<div className="loading">Boarding train…</div>}>
         <Ride
           key={session.at}
-          {...{ data, session, metric, volumeBtn, trafficState, time, enter, setSky }}
+          {...{ data, session, metric, volumeBtn, trafficState, time, enter, setSky, setCrowds }}
           leave={(stationId, exit) => {
             if (typeof stationId === 'string' && data.stops[stationId]) {
               setFilter(null)
@@ -1026,6 +1029,7 @@ function App({ data }) {
                       </select>
                     </label>
                     <SkySelect mode={sky} setMode={setSky} />
+                    <CrowdSelect mode={crowds} setMode={setCrowds} />
                     <button className="row" onClick={() => pop('feeds')}>
                       <Radio size={17} />
                       Traffic data
