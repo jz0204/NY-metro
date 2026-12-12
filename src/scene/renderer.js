@@ -1,3 +1,4 @@
+import { illumination } from '../sky'
 import { carFrame, positionCars, poses, articulatedShader } from './articulation.js'
 import { flatten, packedVertex, motionVertex, motionFragment, Visibility } from './software'
 import { sash, crown, tube, seatPan, vaultProfile } from './profiles'
@@ -11,6 +12,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { point, clamp } from '../network'
 import { buildTrain } from './train'
 import { buildWorld, site } from './world'
+import { foliage } from './streets'
 import { instruments, panelMonitor, refreshBoards } from './signs'
 
 // All scenery is specified in track coordinates: x to the right of the train,
@@ -49,7 +51,11 @@ const vertex = `
       viewDir=cameraPosition-p;
       coord=p;
       tint=instanceColor;
-      texUV=uv*vec2(max(1.,floor(.5+length(instanceMatrix[0].xyz)/13.)),max(.28,length(instanceMatrix[1].xyz)/13.1));
+      #ifdef FACADES
+        texUV=uv*vec2(max(1.,floor(.5+length(instanceMatrix[0].xyz)/13.)),max(.28,length(instanceMatrix[1].xyz)/13.1));
+      #else
+        texUV=uv;
+      #endif
       properties=vec3(surface.xy,2.);
       gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(p-cameraPosition),1.);
       return;
@@ -122,6 +128,8 @@ const geometries = {
   bench: seatPan(false),
   bucket: seatPan(true),
   crown: crown(),
+  canopy: foliage(96),
+  sapling: foliage(38),
   vault: vaultProfile('shell'),
   rib: vaultProfile('rib'),
   tympanum: vaultProfile('end'),
@@ -268,6 +276,7 @@ export class View {
       platformSide: { value: 1 },
       platformWidth: { value: 5.2 },
       sunlight: { value: 1 },
+      skyMix: { value: new T.Vector3(1, 0, 0) },
       sunAxis: { value: new T.Vector3(-0.74, 0.36, 0.28).normalize() },
       distanceAlong: { value: 0 },
       door: { value: 0 },
@@ -294,7 +303,11 @@ export class View {
         side: T.BackSide,
         depthWrite: false,
         vertexShader: `varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-        uniforms: { sunAxis: this.uniforms.sunAxis },
+        uniforms: {
+          sunAxis: this.uniforms.sunAxis,
+          skyMix: this.uniforms.skyMix,
+          sunlight: this.uniforms.sunlight,
+        },
         fragmentShader: skyLight,
       }),
     )
@@ -352,7 +365,11 @@ export class View {
       if (image === 'skin3' || image === 'mat3') defines.STAINLESS = 1
       if (image === 'skin2') defines.CAR_FLOOR = 1
       if (image === 'mat1') defines.CERAMIC = 1
-      if (image.startsWith('block')) defines.FACADES = 1
+      if (image === 'leaves') defines.FOLIAGE = 1
+      if (image.startsWith('block')) {
+        defines.FACADES = 1
+        defines.BLOCK_STYLE = Number(image.at(-1))
+      }
       const mat = new T.ShaderMaterial({
         uniforms: { ...this.uniforms, image: { value: this.images.get(image) ?? null } },
         vertexShader: this.low ? packedVertex : vertex,
@@ -360,7 +377,7 @@ export class View {
         defines,
         transparent: halo || glass,
         depthWrite: !halo && !glass,
-        side: glass ? T.DoubleSide : T.FrontSide,
+        side: glass || image === 'leaves' ? T.DoubleSide : T.FrontSide,
         blending: halo ? T.AdditiveBlending : T.NormalBlending,
       })
       this.materials.set(image, mat)
@@ -374,8 +391,7 @@ export class View {
         uniforms: source.uniforms,
         vertexShader: motionVertex,
         fragmentShader: motionFragment,
-        defines:
-          image === 'glass' ? { GLASS: 1 } : image === 'halo' ? { HALO: 1 } : image ? { PAINT: 1 } : {},
+        defines: source.defines,
         blending: source.blending,
         side: source.side,
         transparent: source.transparent,
@@ -481,7 +497,16 @@ export class View {
         : visibleTrain
           ? s.opposing
           : null
+    const lightTime = s.sky === 'local' ? Math.floor(s.clock / 15) : s.sky
+    if (lightTime !== this.lastLightTime) {
+      const { axis, sun, day, twilight, lights } = illumination(s.sky, s.clock)
+      this.lastLightTime = lightTime
+      u.sunAxis.value.set(...axis)
+      u.skyMix.value.set(day, twilight, lights)
+      u.sunlight.value = sun
+    }
     const signature = [
+      lightTime,
       d,
       speed,
       moving,

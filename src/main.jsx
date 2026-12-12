@@ -1,3 +1,4 @@
+import SkySelect from './SkySelect'
 import { connectInfrastructure } from './infrastructure'
 import { adjacentTrains, arrivalsAt } from './tracking'
 import { asset } from './assets'
@@ -480,6 +481,7 @@ function App({ data }) {
   const [session, setSession] = useState(null)
   const [metric, setMetric] = useState(false)
   const [quality, setQuality] = useState('auto')
+  const [sky, setSky] = useState('local')
   const [muted, setMuted] = useState(false)
   const [volume, setVolume] = useState(0.6)
   const [fullscreen, full] = useState(false)
@@ -665,6 +667,7 @@ function App({ data }) {
     setSession({
       train: chosen,
       quality,
+      sky,
       mode: mode === 'drive' ? 'drive' : 'ride',
       traffic,
       at,
@@ -688,7 +691,7 @@ function App({ data }) {
       <Suspense fallback={<div className="loading">Boarding train…</div>}>
         <Ride
           key={session.at}
-          {...{ data, session, metric, volumeBtn, trafficState, time, enter }}
+          {...{ data, session, metric, volumeBtn, trafficState, time, enter, setSky }}
           leave={(stationId, exit) => {
             if (typeof stationId === 'string' && data.stops[stationId]) {
               setFilter(null)
@@ -940,6 +943,7 @@ function App({ data }) {
                         <option value="fast">Performance</option>
                       </select>
                     </label>
+                    <SkySelect mode={sky} setMode={setSky} />
                     <button className="row" onClick={() => pop('feeds')}>
                       <Radio size={17} />
                       Traffic data

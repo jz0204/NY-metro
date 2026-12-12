@@ -1,8 +1,11 @@
+import { windows } from '../sky'
 import * as T from 'three'
 
 // Lighting is evaluated in metres in the local rail frame, independent of
 // route orientation. The skylight and sun follow the world, not the train.
 export const shading = `
+  ${windows}
+  uniform vec3 skyMix;
   varying vec3 coord, n, viewDir, tint;
   flat varying vec3 properties;
   varying vec2 texUV;
@@ -85,7 +88,13 @@ export const shading = `
     vec3 base=tint;
     vec3 paint=vec3(1.);
     #if defined(PAINT)||defined(GLASS)
-      paint=texture2D(image,texUV).rgb;
+      #ifdef FOLIAGE
+        vec4 leaf=texture2D(image,texUV);
+        if(leaf.a<.386)discard;
+        paint=leaf.rgb*1.667;
+      #else
+        paint=texture2D(image,texUV).rgb;
+      #endif
       #ifdef CERAMIC
         // The glaze stays pale with darker recessed mortar. Vary the grime
         // across the length of the wall independently of the repeating tiles.
@@ -243,9 +252,16 @@ export const shading = `
         }
         if(!car && y<1.1 && z>-.15)shade*=1.-.87*band(x+sun.x*(3.4-y),2.47);
         vec3 ambient=vec3(.288,.413,.629)*(.66+.64*hemi)+vec3(.124,.093,.069)*(1.-hemi);
-        lighting=mix(lighting,ambient+sunlight*vec3(2.21,1.35,.71)*direct*shade+station*stopLight*.27,outdoor);
+        vec3 night=vec3(.016,.022,.046)*(.38+hemi)+vec3(.068,.041,.025)*(1.-hemi);
+        vec3 streetGlow=vec3(.124,.052,.023)*exp(-.276*abs(y+6.4))*(.62+.28*cos(x*.15+z*.24));
+        ambient=mix(night+streetGlow,ambient,skyMix.x);
+        vec3 directColor=mix(vec3(1.62,1.506,1.244),vec3(2.598,1.27,.524),skyMix.y);
+        float lamp=car?station:.19+.81*max(band(x-lightX,6.),band(x-lightFar,6.));
+        lighting=mix(lighting,ambient+sunlight*directColor*direct*shade+lamp*stopLight*(.19+.57*skyMix.z),outdoor);
+        if(!car) lighting+=beam*(.39+.65*max(0.,N.y))*vec3(2.86,2.03,1.284)*skyMix.z;
+        spec*=.2+.8*skyMix.x;
         float facing=max(0.,dot(R,sun));
-        spec+=outdoor*(.095+.18*fres)*smoothstep(-.16,.26,R.y);
+        spec+=outdoor*(.095+.18*fres)*(.17+.83*skyMix.x)*smoothstep(-.16,.26,R.y);
         spec+=outdoor*sunlight*(4.48*pow(facing,208.)+.31*pow(facing,18.));
       }
     }
@@ -258,13 +274,17 @@ export const shading = `
       base*=.925+.088*grain;
     #endif
     vec3 rgb=base*lighting+(spec*metal)*vec3(.795,.86,.959)+reflectedCar;
+    #ifdef FOLIAGE
+      rgb+=base*vec3(.46,.37,.166)*sunlight*saturated(-dot(N,sun))*.47;
+    #endif
     if(inside && y>3.14 && glow>1.1){
       float stripX=(abs(x)-halfWidth+.487);
       float lamp=.44+.61*band(abs(stripX)-.049,.068)+.027*sin(536.*x);
       base*=lamp*(.9+.103*smoothstep(.012,.176,abs(texUV.y-.5)));
     }
     #ifdef FACADES
-      rgb+=smoothstep(.66,.931,paint.r)*vec3(.74,.411,.136);
+      rgb+=smoothstep(.66,.931,paint.r)*vec3(.74,.411,.136)*(.32+.51*skyMix.z);
+      rgb+=skyMix.z*roomLights(coord,paint,texUV);
     #endif
     if(glow< -1.5&&inside){
       float flash=door<.02?.0:door<.98?.575+.425*sin(16.*time):.63;
@@ -274,9 +294,10 @@ export const shading = `
       float selfLight=glow>=1.? (car?(y<1.9?13.:glow>1.1?3.5:1.93):5.72) : 1.03;
       rgb=mix(rgb,base*selfLight,min(glow,1.));
     }
-    float d=outdoor>.5?.0046:.0208-.0068*station;
+    float d=outdoor>.5?.00284:.0208-.0068*station;
     float air=exp(-max(0.,D-.6)*d*(inside?.62:1.));
-    vec3 fog=mix(mix(vec3(.007,.015,.026),vec3(.058,.094,.116),station),vec3(.51,.508,.484),outdoor);
+    vec3 horizon=mix(vec3(.014,.022,.056),vec3(.45,.543,.66),skyMix.x)+skyMix.y*vec3(.149,.052,.021);
+    vec3 fog=mix(mix(vec3(.007,.015,.026),vec3(.058,.094,.116),station),horizon,outdoor);
     rgb=mix(fog,rgb,glow>1.?.2+.8*air:air);
     gl_FragColor=vec4(max(rgb,0.),max(.007,metal*.71));
   }
@@ -284,7 +305,8 @@ export const shading = `
 
 export const skyLight = `
   varying vec3 v;
-  uniform vec3 sunAxis;
+  uniform vec3 sunAxis,skyMix;
+  uniform float sunlight;
   float random(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   float noise(vec2 p){
     vec2 a=floor(p),t=fract(p);
@@ -296,11 +318,23 @@ export const skyLight = `
     vec3 dir=normalize(v);
     float sun=max(0.,dot(dir,sunAxis));
     float e=max(0.,dir.y);
-    vec3 sky=mix(vec3(1.,.774,.593),vec3(.089,.276,.55),sqrt(smoothstep(0.,.71,e)));
-    vec2 c=dir.xz*3.89/(e+.09);
-    float pattern=noise(c)*.55+noise(c*2.1)*.29+noise(c*4.3)*.16;
-    sky=mix(sky,vec3(1.13,1.05,.96),smoothstep(.44,.83,pattern)*.57);
-    sky+=vec3(1.,.72,.46)*(.8*pow(sun,6.)+1.8*pow(sun,27.)+2.*pow(sun,120.)+8.*pow(sun,1980.));
+    float t=sqrt(smoothstep(0.,.684,e));
+    float dawn=skyMix.y;
+    vec3 zenith=mix(vec3(.003,.008,.024),vec3(.061,.218,.466),skyMix.x);
+    vec3 rim=mix(vec3(.016,.031,.067),vec3(.697,.814,.977),skyMix.x);
+    rim=mix(rim,vec3(1.138,.59,.351),dawn*(.534+.34*sun));
+    vec3 sky=mix(rim,zenith,t);
+    vec2 c=dir.xz*3.64/(e+.074);
+    float pattern=noise(c)*.516+noise(c*2.18)*.271+noise(c*5.13)*.137+noise(c*11.09)*.076;
+    vec3 cloud=mix(vec3(.034,.044,.066),vec3(1.13,1.05,.96),skyMix.x);
+    cloud=mix(cloud,vec3(1.44,.688,.333),dawn*pow(sun,1.57));
+    sky=mix(sky,cloud,smoothstep(.41,.769,pattern)*.71*smoothstep(.007,.123,e));
+    vec3 lamp=mix(vec3(1.,.918,.783),vec3(1.,.535,.204),dawn);
+    float disc=smoothstep(.999942,.999958,sun);
+    sky+=lamp*sunlight*(.42*pow(sun,6.)+.69*pow(sun,44.)+1.91*pow(sun,380.)+5.*pow(sun,3160.)+23.*disc);
+    vec2 field=dir.xz/(e+.49)*315.;
+    float stars=step(.9968,random(floor(field)))*(1.-smoothstep(.04,.36,length(fract(field)-.5)));
+    sky+=stars*smoothstep(.13,.688,e)*skyMix.z*.132;
     gl_FragColor=vec4(sky,0.);
   }`
 

@@ -1,5 +1,6 @@
 import { ShapeUtils, Vector2 } from 'three'
 import { point } from '../network'
+import { dressStreets } from './streets'
 
 // Building footprints are stored in the same projection as track geometry.
 // Unlike track fixtures, buildings must stay straight around a bend. Group 8
@@ -35,6 +36,7 @@ export function buildBlocks(b, origin, ground) {
   b.group = 8
   b.side = 1
   b.z = 0
+  dressStreets(b, tiles.streets, x, y, ground)
   const tones = [0xe5d7ca, 0xf9eae1, 0xd2d8dc, 0xc5b49d, 0xefe3d6, 0xffffff]
   for (let tx = mx - 2; tx <= mx + 2; tx++)
     for (let ty = my - 2; ty <= my + 2; ty++) {

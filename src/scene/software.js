@@ -1,3 +1,4 @@
+import { windows } from '../sky'
 import { carFrame, articulatedShader } from './articulation.js'
 import {
   BufferGeometry,
@@ -149,7 +150,7 @@ export function flatten(batch, shapes) {
         let scaleU = 1,
           scaleV = 1,
           steel = false
-        if (g > 7.5) {
+        if (g > 7.5 && image.startsWith('block')) {
           scaleU = Math.max(1, Math.round(Math.sqrt(sx) / 13))
           scaleV = Math.max(0.28, Math.sqrt(sy) / 13.1)
         } else if (image === 'mat1') {
@@ -286,7 +287,8 @@ export const motionVertex = packedVertex
   varying vec3 ambient,air;
   varying float transmittance;
   uniform float halfWidth,platformSide,platform,daylight;
-  uniform vec3 sunAxis;
+  uniform vec3 sunAxis,skyMix;
+  uniform float sunlight;
   float mband(float v,float r){return max(0.,1.-abs(v)/r);}
   void main(){`,
   )
@@ -315,17 +317,22 @@ export const motionVertex = packedVertex
       ambient=mix(tube,stop,station)+vec3(1.,.74,.41)*beam*.54;
       if(outdoor>.5){
         float facing=max(0.,dot(n,sunAxis));
-        ambient=vec3(.251,.382,.487)*(.81+.44*hemi)+vec3(1.76,.938,.482)*facing;
+        ambient=mix(vec3(.026,.036,.067),vec3(.251,.382,.487),skyMix.x)*(.81+.44*hemi);
+        ambient+=mix(vec3(1.34,1.204,1.04),vec3(2.129,1.103,.453),skyMix.y)*facing*sunlight;
+        ambient+=stop*station*(.13+skyMix.z*max(.08,acrossLight));
       }
       if(y<1.041)ambient*=.56;
     }
     tint=shade;
-    air=outdoor>.5?vec3(.518,.49,.474):mix(vec3(.007,.015,.026),vec3(.06,.086,.124),station);
-    transmittance=exp2(-length(d)*(inside?.012:outdoor>.5?.0068:.027-.007*station));
+    air=outdoor>.5?mix(vec3(.013,.025,.062),vec3(.445,.537,.667),skyMix.x)+vec3(.165,.04,.012)*skyMix.y:mix(vec3(.007,.015,.026),vec3(.06,.086,.124),station);
+    transmittance=exp2(-length(d)*(inside?.012:outdoor>.5?.00414:.027-.007*station));
 `,
   )
 
 export const motionFragment = `
+  ${windows}
+  uniform vec3 skyMix;
+  varying vec3 coord;
   varying vec3 ambient,air,n,viewDir,tint;
   varying vec2 texUV;
   varying float transmittance;
@@ -338,7 +345,11 @@ export const motionFragment = `
       return;
     #else
     vec3 base=tint;
-    #ifdef PAINT
+    #ifdef FOLIAGE
+      vec4 leaves=texture2D(image,texUV);
+      if(leaves.a<.36)discard;
+      base*=leaves.rgb*1.78;
+    #elif defined(PAINT)
       base*=texture2D(image,texUV).rgb;
     #endif
     vec3 V=normalize(viewDir);
@@ -356,6 +367,9 @@ export const motionFragment = `
     float emit=properties.y;
     if(properties.z==3.&&properties.x>.76)shine+=.38*max(.0,1.-abs(r-.587)*4.2)+.21*max(.0,1.-abs(r+.07)*10.);
     vec3 col=c*ambient+vec3(.701,.84,.972)*shine*properties.x;
+    #ifdef FACADES
+      col+=skyMix.z*roomLights(coord,base,texUV);
+    #endif
     if(emit>.001)col=mix(col,c*(emit>=1.?3.1:1.07),min(emit,1.));
     col=mix(air,col,transmittance);
     col=max(vec3(.0011),col*.813+vec3(-.003,.001,.006));

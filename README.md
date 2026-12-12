@@ -13,6 +13,7 @@ On the map, select a moving train, search for a station, or choose a service in 
 - **Transfer** shows the next available departure in each direction at this station complex. Choose **Meet now** to start beside an open train or **Wait for arrival** to wait on the platform using the latest forecast. Press **E** to skip the wait and watch the approach. You can let a train leave and stay on the platform, then pick another departure. The walk between connecting platforms is skipped. Practice runs are available when a service has no reported departures.
 - **Drive** puts you at the controls. Close the doors, wait for the interlock, and move the combined lever toward power. Return to coast or move into brake to slow down. Open the doors within 7 metres of the stop marker. Brake assist is on by default. Switch it off in the controls menu to handle the full approach.
 - **Onboard map** shows your run and nearby traffic. Select a station for departures or another train to switch runs.
+- **Outdoor light** uses the simulated date and time in New York for the sun, sky and city windows. Choose morning, midday, sunset or night in map settings or the pause menu to override it. This leaves the timetable and live data clock alone.
 - The **?** menu has control help, announcements, brake assist, mode switching and a station reset. Tap the time multiplier to cycle through 1×, 2× and 4×. The graphics setting on the main map offers high detail and a lower-cost renderer.
 
 | Input | Action |
@@ -70,6 +71,7 @@ This independent project is for simulation. Consult the [MTA](https://www.mta.in
 - [MTA realtime feeds](https://api.mta.info/) supply vehicle and trip updates.
 - The station reconstruction uses mapped platform levels and the alignments of neighboring services to position other platforms across the tracks. Selected deep stations have curved vaulted roofs. The historic IND band colors and row counts are based on [New York City Subway tiles](https://en.wikipedia.org/wiki/New_York_City_Subway_tiles#IND_tiles) and the [NYC Subway IND color guide](https://www.nycsubway.org/wiki/IND_Station_Tile_Colors). The color swatches, tesserae, vault dimensions and ornamentation are approximations.
 - [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [BBBike](https://download.bbbike.org/osm/bbbike/NewYork/) and [OpenFreeMap](https://openfreemap.org/) supply tracks, building outlines, streets and shorelines. See [map data and licensing](public/map-data.md).
+- [NYC Parks 2015 Street Tree Census](https://data.cityofnewyork.us/d/uvpi-gqnh) supplies tree locations and trunk diameters near open-air tracks. Foliage uses a compressed copy of the [Tree Small 02](https://polyhaven.com/a/tree_small_02) leaf texture from Poly Haven (CC0).
 - Announcements are rendered offline using [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) with synthetic voices. The game includes no official MTA recordings.
 
 ### Regenerate the optional datasets

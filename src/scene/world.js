@@ -568,10 +568,11 @@ function city(b, i, location) {
     }
     if (!covered && i % 4 === 0)
       b.box((start + end) * 0.5, -1.17, 0, end - start + 0.32, 0.63, 0.46, 0x464e4d, 0.21)
-    if (!location.station) {
+    if (!b.view.data.corridors?.streets && !location.station) {
       for (const side of [-1, 1]) b.box(side * 0.19, level + 0.021, 0, 0.097, 0.024, 4.124, 0xf0b545, 0.03)
     }
     for (const side of [-1, 1]) {
+      if (b.view.data.corridors?.streets) break
       b.box(side * 9, level + 0.042, 0, 2.344, 0.184, 4.28, 0xb0a9a4, 0.07, 0, 'mat2')
       if (i % 5 === 1 && !b.view.low) {
         b.pole(side * 8.33, level + 2.68, 0, 0.104, 5.37, 0x686562, 0.44)

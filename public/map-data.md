@@ -10,6 +10,10 @@ The derived databases in `railway.gz` and `corridors.gz` include © [OpenStreetM
 
 Both files contain gzip-compressed JSON. In `railway.gz`, each alignment stores directional point pairs in the map projection, platform records, successive cross sections, and the OSM relation ID. Pattern segments index an alignment and the two platform positions along it. Cross sections give distance, open-air flag and neighboring track offsets in metres. In `corridors.gz`, buildings are grouped in 128-unit tiles. Each record gives the height in metres, facade material, and a delta-encoded exterior ring in tenths of a map unit. Missing heights are estimated from building type and floor counts.
 
+## Streets and trees
+
+The `streets` object in `corridors.gz` combines the OSM extract and the [2015 NYC Parks Street Tree Census](https://data.cityofnewyork.us/d/uvpi-gqnh). Its tiles contain roads, trees, green space or water, and surface railways. Coordinates are in tenths of a map unit. Road entries contain the two endpoints, half width in decimetres, lane count (negative for one way), an index into the names table and two intersection bits. Each tree stores a point and trunk diameter in inches, capped at 46. Polygons start with a water flag. The simulation approximates street widths, vegetation and parked vehicles. See `scripts/streets.py` and `scripts/street_trees.py`. Leaf imagery comes from Poly Haven's [Tree Small 02](https://polyhaven.com/a/tree_small_02) under CC0.
+
 ## Track detail and entrances
 
 The derived database in `survey.gz` uses © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via BBBike, the [MTA track linear referencing system](https://data.ny.gov/d/dyuj-5if7), [stations](https://data.ny.gov/d/39hk-dx4f), [entrances and exits](https://data.ny.gov/d/i9wp-a4ja) and [rolling stock data](https://data.ny.gov/d/kir5-i9xt). The combined database is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
