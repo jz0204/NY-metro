@@ -2,7 +2,7 @@
 
 Every line. Every station. Your train.
 
-**[Play NYC Subway Simulator in your browser](https://nyc-subway-simulator.vercel.app/)**
+**[Play NYC Subway Simulator](https://jz0204.github.io/NY-metro/)** · [Vercel mirror](https://nyc-subway-simulator.vercel.app/)
 
 [![Watch the 54-second NYC Subway Simulator trailer](film/poster.jpg)](https://nyc-subway-simulator.vercel.app/trailer.mp4)
 
