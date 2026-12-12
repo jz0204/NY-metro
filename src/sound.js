@@ -1,72 +1,138 @@
 import { stationGain } from './platform.js'
 import { PublicAddress } from './pa.js'
-import { vintage } from './network.js'
-// Continuous Web Audio synthesis. All gains are ramped to avoid clicks.
-class TrainSound {
-  start(volume) {
+import { clamp } from './network.js'
+import { asset } from './assets.js'
+import { traction, ears, impacts } from './acoustics.js'
+import cues from './foley.json' with { type: 'json' }
+
+let library
+async function loadFoley(c) {
+  if (!library)
+    library = fetch(asset('/transit.wav'))
+      .then((r) => {
+        if (!r.ok) throw Error('Mechanical sounds unavailable')
+        return r.arrayBuffer()
+      })
+      .catch((err) => {
+        library = undefined
+        throw err
+      })
+  return c.decodeAudioData((await library).slice(0))
+}
+
+// Early reflections from concrete columns and the tunnel walls, followed by
+// a diffuse stereo tail. High frequencies die out first. The mix follows the
+// listener through the doors and out onto open-air platforms.
+function space(c, source, output) {
+  const ir = c.createBuffer(2, Math.ceil(0.89 * c.sampleRate), c.sampleRate)
+  for (let side = 0; side < 2; side++) {
+    const data = ir.getChannelData(side)
+    let lo = 0
+    for (let i = 0; i < data.length; i++) {
+      const t = i / c.sampleRate
+      if (t < 0.026) continue
+      const n = Math.random() * 2 - 1
+      lo += 0.34 * (n - lo)
+      data[i] = (lo + 0.56 * n * Math.exp(-t * 9)) * Math.exp(-t * 7.4) * 0.0102
+    }
+    ;[0.016, 0.031, 0.063, 0.079, 0.112, 0.168].forEach((v, i) => {
+      const t = v + (i % 2 === side ? 0.0058 : -0.0021)
+      data[Math.floor(t * c.sampleRate)] = [0.34, -0.218, 0.185, 0.18, -0.118, 0.074][i]
+    })
+  }
+  const conv = c.createConvolver(),
+    wet = c.createGain()
+  conv.normalize = false
+  conv.buffer = ir
+  wet.gain.value = 0.1
+  source.connect(conv).connect(wet).connect(output)
+  return wet.gain
+}
+
+export class TrainSound {
+  start(volume, context) {
     if (this.ctx) {
       this.setPlaying(true)
       this.setVolume(volume)
       return
     }
-    const c = (this.ctx = new AudioContext())
+    const c = (this.ctx = context ?? new AudioContext())
     this.bus = c.createGain()
     const limiter = c.createDynamicsCompressor()
+    limiter.threshold.value = -12
+    limiter.ratio.value = 4.5
+    limiter.knee.value = 10
+    limiter.attack.value = 0.004
+    limiter.release.value = 0.19
     this.bus.connect(limiter).connect(c.destination)
     this.bus.gain.value = volume
-    const noise = (this.noise = c.createBuffer(1, c.sampleRate * 3, c.sampleRate))
+    this.soundscape = c.createGain()
+    this.soundscape.connect(this.bus)
+    this.reverb = space(c, this.soundscape, this.bus)
+    this.vehicle = c.createBiquadFilter()
+    this.vehicle.type = 'lowpass'
+    this.vehicle.frequency.value = 5100
+    this.vehicle.Q.value = -3
+    this.duck = c.createGain()
+    this.vehicle.connect(this.duck).connect(this.soundscape)
+    this.pa = new PublicAddress(c, this.soundscape)
+    const noise = (this.noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate))
     const data = noise.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-    this.motors = ['triangle', 'sine', 'sine', 'sine'].map((type) => {
-      const osc = c.createOscillator(),
-        g = c.createGain()
-      g.gain.value = 0
-      osc.type = type
-      osc.connect(g).connect(this.bus)
-      osc.start()
-      return [osc, g.gain]
-    })
-    this.pa = new PublicAddress(c, this.bus)
-    const delay = c.createDelay(0.5)
-    delay.delayTime.value = 0.078
-    const reverb = (this.reverb = c.createGain())
-    reverb.gain.value = 0.17
-    this.bus.connect(delay).connect(reverb).connect(limiter)
-    this.trackbed = this.layer(128, 0.5)
-    this.chassis = this.layer(221, 4)
-    this.airflow = this.layer(985, 0.62)
+    this.motors = ['triangle', 'sine', 'sine', 'sine', 'sine', 'sine', 'sine', 'sine'].map((shape) =>
+      this.layer(60, 0, shape),
+    )
+    this.trackbed = this.layer(128, 0.52, '', -0.36)
+    this.chassis = this.layer(221, 3.9, '', 0.33)
+    this.airflow = this.layer(985, 0.62, '', -0.58)
     this.rumble = this.layer(100, 0.8)
-    this.wheels = this.layer(730, 1.2)
-    this.air = this.layer(2900, 0.55)
-    this.fan = this.layer(180, 0.7)
-    this.passing = this.layer(330, 0.75)
-    this.squeal = this.layer(2300, 20)
-    this.joint = 0
+    this.wheels = this.layer(730, 1.2, '', 0.41)
+    this.air = this.layer(2900, 0.55, '', 0.18)
+    this.fan = this.layer(180, 0.7, '', 0.42, this.soundscape)
+    this.ambient = this.layer(320, 0.49, '', -0.59, this.soundscape)
+    this.mains = this.layer(60, 0, 'sine', -0.24, this.soundscape)
+    this.passing = this.layer(330, 0.75, '', -0.8)
+    this.rush = this.layer(890, 1.12, '', -0.64)
+    this.squeal = this.layer(2300, 18)
+    this.flange = this.layer(1100, 36)
+    this.brake = this.layer(750, 0, 'sine', 0.18)
     this.stepCount = 0
-    this.hum = ['sine', 'triangle', 'sine'].map((type) => {
-      const osc = c.createOscillator(),
-        g = c.createGain()
-      osc.type = type
-      g.gain.value = 0
-      osc.connect(g).connect(this.bus)
-      osc.start()
-      return [osc, g.gain]
-    })
+    this.hornAt = -1
+    this.ready = loadFoley(c)
+      .then((data) => {
+        if (c === this.ctx) this.samples = data
+      })
+      .catch(() => {}) // Continuous synthesis and the fallback bell work offline, too.
   }
-  layer(freq, q) {
+  layer(freq, q, shape = '', pan = 0, target = this.vehicle) {
     const c = this.ctx,
-      n = c.createBufferSource(),
-      filter = c.createBiquadFilter(),
       g = c.createGain()
-    n.buffer = this.noise
-    n.loop = true
-    filter.type = 'bandpass'
-    filter.frequency.value = freq
-    filter.Q.value = q
     g.gain.value = 0
-    n.connect(filter).connect(g).connect(this.bus)
-    n.start()
-    return [filter, g.gain]
+    let tone
+    if (shape) {
+      tone = c.createOscillator()
+      tone.type = shape
+      tone.connect(g)
+      tone.start()
+    } else {
+      const n = c.createBufferSource()
+      tone = c.createBiquadFilter()
+      n.buffer = this.noise
+      n.loop = true
+      tone.type = 'bandpass'
+      tone.Q.value = q
+      n.connect(tone).connect(g)
+      n.start(0, Math.random() * 3.92)
+    }
+    tone.frequency.value = freq
+    if (pan) {
+      const node = c.createStereoPanner()
+      node.pan.value = pan
+      g.connect(node).connect(target)
+      return [tone.frequency, g.gain, node.pan]
+    }
+    g.connect(target)
+    return [tone.frequency, g.gain]
   }
   setPlaying(play) {
     const ctx = this.ctx
@@ -83,123 +149,176 @@ class TrainSound {
   setVolume(v) {
     if (this.ctx) this.bus.gain.setTargetAtTime(v, this.ctx.currentTime, 0.04)
   }
-  note(frequency, peak, time, duration, noise = false, pan = 0) {
-    const c = this.ctx,
-      g = c.createGain(),
-      t = c.currentTime + time
-    let n
-    if (noise) {
-      n = c.createBufferSource()
-      n.buffer = this.noise
-      const filter = c.createBiquadFilter()
-      filter.frequency.value = frequency
-      n.connect(filter).connect(g)
-    } else {
-      n = c.createOscillator()
-      n.frequency.value = frequency
-      n.connect(g)
-    }
-    if (pan && c.createStereoPanner) {
+  play(name, level, pan = 0, rate = 1, delay = 0, output = this.vehicle) {
+    const c = this.ctx
+    if (!c || !this.samples || c.state === 'closed' || level < 0.001) return false
+    const src = c.createBufferSource(),
+      gain = c.createGain()
+    const [offset, duration] = cues[name]
+    src.buffer = this.samples
+    src.playbackRate.value = rate
+    gain.gain.value = level
+    src.connect(gain)
+    if (pan) {
       const position = c.createStereoPanner()
-      position.pan.value = pan
-      g.connect(position).connect(this.bus)
-    } else g.connect(this.bus)
-    g.gain.setValueAtTime(0.0001, t)
-    g.gain.linearRampToValueAtTime(peak, t + 0.012)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + duration)
-    n.start(t)
-    n.stop(t + duration + 0.05)
+      position.pan.value = clamp(pan, -1, 1)
+      gain.connect(position).connect(output)
+    } else gain.connect(output)
+    src.start(c.currentTime + delay, offset, duration)
+    return true
   }
-  update(s) {
+  bell(frequency, peak, delay, seconds) {
+    const c = this.ctx,
+      n = c.createOscillator(),
+      g = c.createGain(),
+      at = c.currentTime + delay
+    n.frequency.value = frequency
+    n.connect(g).connect(this.soundscape)
+    g.gain.setValueAtTime(0.0001, at)
+    g.gain.linearRampToValueAtTime(peak, at + 0.011)
+    g.gain.exponentialRampToValueAtTime(0.0001, at + seconds)
+    n.start(at)
+    n.stop(at + seconds + 0.03)
+  }
+  horn(s) {
+    const c = this.ctx
+    if (
+      !c ||
+      s.mode !== 'drive' ||
+      s.camera !== 'Cab' ||
+      s.paused ||
+      s.finished ||
+      c.currentTime - this.hornAt < 0.77
+    )
+      return false
+    this.hornAt = c.currentTime
+    if (!this.play('horn', 0.24, -0.16, s.spec.model.startsWith('R6') ? 0.94 : 1)) {
+      for (const f of [233, 293, 466, 586]) this.bell(f, 0.085, 0, 1.15)
+    }
+    return true
+  }
+  update(s, head = 0) {
     if (!this.ctx) return
     const c = this.ctx
     this.setPlaying(!s.paused && !s.finished)
     if (s.paused || s.finished) return
-    const gain = stationGain(s)
+    const now = c.currentTime,
+      w = s.walker,
+      outside = w.outside
+    const seat = ears(s, head),
+      gain = stationGain(s)
     const speed = s.speed,
-      roll = Math.min(1, speed / 15)
-    const load = Math.abs(s.applied) * Math.min(1, speed / 2)
-    const brake = Math.max(0, -s.applied) * Math.min(1, speed / 2)
-    const old = vintage(s.p.line),
-      outside = s.walker.outside
-    const inverter = /^R(188|142|143)/.test(s.spec.model)
-    const tone = old ? 31 + speed * 5.9 : 27 + speed * (inverter ? 7.75 : 6.6)
-    const phase = speed < 4 ? 390 + speed * 94 : speed < 11 ? 463 + (speed - 4) * 75 : 510 + (speed - 11) * 44
-    this.pa.update(s)
-    this.reverb.gain.setTargetAtTime(outside ? 0.236 : 0.092, c.currentTime, 0.24)
-    if (this.stepCount !== s.walker.steps) {
-      const floor = s.walker.outside ? 1 : 0.74
-      const pan = s.walker.steps % 2 ? 0.16 : -0.16
-      const variation = 0.88 + 0.24 * Math.random()
-      this.note(228 * variation, 0.45 * floor, 0, 0.188, true, pan)
-      this.note(91 * variation, 0.081 * floor, 0, 0.172, false, pan)
-      this.note(1860 * variation, 0.09 * floor, 0.064, 0.144, true, pan)
-      this.stepCount = s.walker.steps
+      t = traction(s.spec.model, speed, s.applied)
+    const { roll, torque, brake, ac, carrier, gear, field, shaft } = t
+    const relative = w.z < 0 ? 1 : w.z > s.spec.total ? -1 : 0
+    const doppler = outside ? 343 / (343 - speed * relative) : 1
+    const cab = s.camera === 'Cab'
+    this.pa.update(s, gain)
+    const speaking = this.pa.speaking
+    this.duck.gain.setTargetAtTime(speaking ? 0.61 : 1, now, speaking ? 0.065 : 0.26)
+    this.reverb.setTargetAtTime(seat.reverb, now, 0.21)
+    this.vehicle.frequency.setTargetAtTime(seat.filter, now, 0.092)
+    if (this.stepCount !== w.steps) {
+      const surface = w.area === 'stairs' && w.localZ < w.hall.end ? 'step' : outside ? 'tile' : 'car'
+      const variation = 0.92 + 0.16 * Math.random()
+      const strength = clamp(0.12 + Math.hypot(w.vx, w.vz) * 0.025 - w.bend * 0.046, 0.072, 0.249)
+      this.play(surface + (w.steps % 3), strength, w.steps % 2 ? 0.18 : -0.18, variation, 0, this.soundscape)
+      this.stepCount = w.steps
     }
-    if (this.power !== undefined && this.power !== s.power && s.mode === 'drive') {
-      this.note(1273, 0.104, 0, 0.057, true, 0.4)
-      this.note(310, 0.062, 0.022, 0.093, false, 0.46)
-    }
+    if (this.power !== undefined && this.power !== s.power && s.mode === 'drive' && cab)
+      this.play('click', 0.16, 0.44, 0.94 + 0.1 * Math.random(), 0, this.soundscape)
     this.power = s.power
-    const adjust = (layer, hz, val) => {
-      layer[0].frequency.setTargetAtTime(hz, c.currentTime, 0.08)
-      const distanceGain = layer === this.fan || layer === this.passing ? 1 : gain
-      layer[1].setTargetAtTime(val * distanceGain, c.currentTime, 0.085)
+    const contact = ac ? +(s.applied > 0.13) : Math.round(s.applied * 4)
+    if (this.contact !== undefined && this.contact !== contact && (speed > 0.12 || s.applied > 0.22)) {
+      this.play('relay', gain * (ac ? 0.081 : 0.164), -0.43, 0.85 + 0.12 * Math.random())
     }
-    const eye = s.d + s.spec.total * 0.5 - (s.camera === 'Passenger' ? s.walker.z : 0)
-    const separation = s.opposing == null ? Infinity : s.opposing - eye
-    const proximity = 1 / (1 + Math.max(0, Math.abs(separation) - s.spec.total * 0.5) / 16)
-    adjust(this.passing, separation > 0 ? 418 : 308, proximity * 0.38)
-    adjust(this.fan, outside ? 316 : 160, outside ? 0.085 : 0.102)
-    adjust(this.trackbed, 157 + speed * 7, 0.28 * roll * (outside ? 1.23 : 0.79))
-    adjust(this.chassis, 227 + Math.sin(s.d * 0.185) * 21, 0.23 * roll)
-    adjust(this.airflow, 880 + speed * 15, 0.074 * roll + 0.028)
-    adjust(this.hum[0], phase, load * (old ? 0.0 : 0.033) * (inverter ? 1 : 0.76))
-    adjust(this.hum[1], phase * 0.5, load * (old ? 0.003 : 0.018))
-    adjust(this.hum[2], 58 + Math.sin(c.currentTime) * 0.5, 0.014 + roll * 0.024)
-    adjust(this.rumble, 66 + speed * 3, 0.6 * roll)
-    adjust(this.wheels, 470 + speed * 32, 0.16 * roll)
-    adjust(this.squeal, 1830 + Math.sin(c.currentTime * 9) * 35 + speed * 27, brake * 0.12)
-    adjust(this.air, 2700, roll * 0.046 + brake * 0.036)
-    ;[1, 2, 3, 6].forEach((n, i) =>
-      adjust(this.motors[i], tone * n, [0.11, 0.041, 0.019, 0.009][i] * (load + 0.32 * roll)),
-    )
-    if (Math.floor(s.d / 12.2) !== this.joint && roll > 0.04) {
-      this.joint = Math.floor(s.d / 12.2)
-      for (const offset of [0, Math.min(0.19, 1.8 / speed)]) {
-        this.note(740 + Math.random() * 96, 0.29 * roll * gain, offset, 0.113, true, -0.26)
-        this.note(1460, 0.143 * roll * gain, offset + 0.06, 0.099, true, 0.26)
-        this.note(95, 0.11 * roll * gain, offset, 0.11)
+    this.contact = contact
+    const update = (layer, hz, level, scale = gain, pitch = doppler, lag = 0.079) => {
+      layer[0].setTargetAtTime(clamp(hz * pitch, 20, 12700), now, lag)
+      layer[1].setTargetAtTime(level * scale, now, lag)
+    }
+    const facing = s.opposing == null ? Infinity : s.opposing - seat.eye
+    const proximity = 1 / (1 + Math.max(0, Math.abs(facing) - (s.opposingSpec ?? s.spec).total * 0.5) / 14)
+    const fast = Math.min(1, (s.opposingSpeed ?? 12) / 16)
+    const passingPan = seat.pan(-4.4, seat.z - clamp(facing, -7, 7))
+    this.passing[2].setTargetAtTime(passingPan, now, 0.082)
+    this.rush[2].setTargetAtTime(passingPan, now, 0.084)
+    update(this.passing, facing > 0 ? 308 : 234, proximity * (0.05 + fast * 0.28), 1, 1)
+    update(this.rush, facing > 0 ? 1142 : 843, proximity * 0.14 * fast, 1, 1)
+    const drift = 1 + Math.sin(now * 0.37) * 0.072 + Math.cos(now * 0.69) * 0.025
+    update(this.fan, outside ? 316 : 162, (outside ? 0.077 : 0.11) * drift, 1, 1)
+    update(this.ambient, seat.sky ? 488 : 335, seat.sky ? 0.048 : 0.031, 1, 1)
+    update(this.mains, 59.96 + Math.sin(now * 0.52) * 0.095, seat.sky ? 0.004 : 0.011, 1, 1)
+    update(this.trackbed, 142 + speed * 7, 0.24 * roll * (outside ? 1.21 : 0.83))
+    update(this.chassis, 221 + Math.sin(s.d * 0.185) * 22, 0.207 * roll)
+    update(this.airflow, 842 + speed * 18, 0.077 * roll + 0.016)
+    update(this.rumble, 57 + speed * 2.3, (seat.sky ? 0.55 : 0.64) * roll)
+    update(this.wheels, 425 + speed * 36, 0.136 * roll)
+    const corner = clamp((Math.abs(seat.turn) - 0.0019) * 128, 0, 1) * Math.min(1, speed / 6.2)
+    const scrape = brake * (1 - Math.min(1, speed / 14))
+    const pulse = 0.77 + Math.sin(s.d * 0.61) * 0.122 + Math.sin(s.d * 1.39) * 0.1
+    const pitch = 1664 + speed * 24 + Math.sin(now * 9) * 35
+    update(this.squeal, pitch, 0.121 * brake + 0.122 * corner)
+    update(this.flange, 1086 + 277 * Math.sin(s.d * 0.071), 0.162 * corner)
+    update(this.brake, pitch * 0.502, pulse * (0.013 * scrape + 0.016 * corner))
+    update(this.air, 2720, roll * 0.04 + brake * 0.038 + scrape * 0.048)
+    const tractionLevel = torque * (cab ? 0.75 : 1)
+    const loud = 0.56 * roll + tractionLevel,
+      pwm = ac ? tractionLevel : 0
+    update(this.motors[0], 49 + shaft * 1.37, 0.045 * loud)
+    update(this.motors[1], field * (ac ? 2 : 1), 0.036 * loud * Math.min(speed / 3, 1))
+    update(this.motors[2], gear, 0.022 * loud)
+    update(this.motors[3], gear * 2.009, (ac ? 0.008 : 0.014) * loud)
+    update(this.motors[4], carrier, 0.022 * pwm, gain, doppler, 0.047)
+    update(this.motors[5], carrier + field * 2, 0.01 * pwm, gain, doppler, 0.047)
+    update(this.motors[6], carrier - field * 2, 0.007 * pwm, gain, doppler, 0.047)
+    update(this.motors[7], carrier / 2, 0.013 * pwm, gain, doppler, 0.047)
+    if (roll > 0.03 && gain > 0.01) {
+      const elapsed = clamp(now - (this.at ?? now), 0, 0.24)
+      for (const hit of impacts(s.spec, this.d, s.d, seat.z, elapsed)) {
+        const amplitude =
+          ((0.076 + 0.12 * roll) * Math.min(1, speed / 3.7) * gain * hit.weight) / Math.sqrt(s.rate)
+        this.play(
+          'rail' + hit.variant,
+          amplitude,
+          seat.pan(0, hit.z) * 0.63,
+          (0.91 + 0.165 * Math.random()) * doppler,
+          hit.dt,
+        )
       }
     }
+    this.at = now
+    this.d = s.d
+    const doorPan = seat.pan(w.platform.side * s.spec.width * 0.5, cab ? 2.38 : w.nearestDoor)
+    const fastRate = Math.min(s.rate, 2)
+    const doorLevel = gain * (cab ? 0.67 : 1)
     if (
       this.open !== undefined &&
       this.open !== s.open &&
       (!s.visit || s.visit.kind === 'departing' || s.open)
     ) {
-      if (!s.open) {
-        for (const [f, t] of [
-          [988, 0],
-          [784, 0.36],
-        ]) {
-          this.note(f, 0.095, t, 0.78)
-          this.note(f * 2, 0.014, t, 0.48)
-        }
+      if (
+        !s.open &&
+        !this.play('chime', 0.14 * doorLevel, doorPan * 0.47, ac ? 1 : 0.988, 0, this.soundscape)
+      ) {
+        this.bell(988, 0.095 * doorLevel, 0, 0.92)
+        this.bell(784, 0.095 * doorLevel, 0.35, 0.92)
       }
-      const pan = s.walker.platform.side * 0.58
-      this.note(260, 0.062, 0.1, 1.56, false, pan)
-      this.note(1250, 0.21, 0.24, 1.63, true, pan)
-      this.note(3400, 0.174, 0.18, 1.69, true, pan)
-      this.note(155, 0.045, 0.1, 1.8)
+      const slide = ac ? 'servo' : 'pneumatic'
+      const rate = (s.open ? 1.028 : 0.966) * s.rate
+      const delay = (s.open ? 0.026 : 0.248) / s.rate
+      this.play(slide, doorLevel * 0.247, doorPan, rate, delay)
+      this.play(slide, doorLevel * 0.096, 0.49 * doorPan, rate * 1.03, delay + 0.071 / s.rate)
     }
     if (
       (this.door > 0 && s.door === 0 && (!s.visit || s.visit.kind === 'departing')) ||
       (this.door < 1 && s.door === 1)
     ) {
-      this.note(1900, 0.21, 0, 0.14, true)
-      this.note(80, 0.16, 0.045, 0.35)
+      this.play(s.open ? 'stop' : 'latch', doorLevel * (s.open ? 0.313 : 0.414), doorPan, 1)
+      this.play(s.open ? 'stop' : 'latch', doorLevel * 0.15, 0.45 * doorPan, 0.942, 0.068)
     }
-    if (!s.away && this.speed > 0.15 && speed <= 0.15) this.note(4200, 0.14, 0, 1.7, true)
+    if (!s.away && this.speed > 0.15 && speed <= 0.15)
+      this.play('release', gain * 0.217, -0.28, 0.97 * fastRate)
     this.door = s.door
     this.open = s.open
     this.speed = speed
@@ -207,8 +326,8 @@ class TrainSound {
   stop() {
     this.pa?.cancel()
     this.ctx?.close()
-    this.pa = undefined
-    this.power = undefined
+    this.pa = this.samples = this.ready = undefined
+    this.power = this.at = this.d = this.contact = undefined
     this.transition = this.ctx = undefined
     this.open = this.door = this.speed = undefined
   }

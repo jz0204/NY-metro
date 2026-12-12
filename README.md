@@ -35,17 +35,22 @@ For a quick tour, choose **Lines → Scenic rides**. Select a practice run to be
 | X | Stand near the front of a stopped train with open doors |
 | W or ↑ / S or ↓ | In the cab, increase or decrease power and brake by one notch |
 | Space / D | In the cab, apply full service brake / operate the doors |
+| B | Sound the horn from the driver's seat |
 | M / H | Toggle onboard map / hide the controls |
 | P / Esc | Pause or resume / close an overlay or leave the run |
 | / | Search from the main map |
 
-On touchscreens, steer with the left joystick and drag the scene to look around. The cab controls include an on-screen slider. You can also drag the physical master controller, tap the door buttons in the cab, or interact with seats and open doorways in the car.
+On touchscreens, steer with the left joystick and drag the scene to look around. The cab controls include an on-screen slider. You can also drag the physical master controller, tap the door buttons or yellow horn button in the cab, or interact with seats and open doorways in the car.
+
+Headphones bring out the differences between riding in a moving car, hearing a train approach on a platform and walking up the stairs. Motor pitch, rail contacts, curve squeal and braking follow the vehicle. The bell, door motion and latch are separate cues. Use the sound button to mute the game or the controls menu to turn off announcements.
 
 For a skyline ride, board a Manhattan-bound Q between DeKalb Av and Canal St. Select **Sunset** in the outdoor light menu and take the left window seat. Look for the Brooklyn Bridge across the water and Lower Manhattan beyond it. The J, M and Z cross the Williamsburg Bridge. The 1 crosses the Manhattan Valley Viaduct and Broadway Bridge. The A crosses Jamaica Bay on its way to the Rockaways.
 
 ## Run from source
 
 Use Node.js 24 LTS and npm. Maps, train textures, speech clips and the base timetable are included.
+
+To rebuild the library of 22 synthesized effects, run `python3 scripts/foley.py` with NumPy and SciPy installed. The script writes `public/transit.wav` and the cue index in `src/foley.json`. No audio downloads are required.
 
 ```sh
 npm ci

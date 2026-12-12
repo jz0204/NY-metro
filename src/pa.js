@@ -1,4 +1,4 @@
-import { asset } from './assets'
+import { asset } from './assets.js'
 
 // One indexed download for the entire network. Only decode the clips the
 // current route actually needs. A failed PA load leaves mechanical audio on.
@@ -18,8 +18,9 @@ export class PublicAddress {
     this.playing = []
     this.serial = 0
     this.last = ''
+    this.started = this.until = 0
     this.bus = ctx.createGain()
-    this.bus.gain.value = 0.74
+    this.bus.gain.value = 0.83
     const band = ctx.createBiquadFilter()
     band.type = 'bandpass'
     band.frequency.value = 1350
@@ -47,9 +48,13 @@ export class PublicAddress {
     return this.cache.get(id)
   }
   cancel() {
+    this.started = this.until = 0
     this.serial++
     for (const part of this.playing) part.stop()
     this.playing.length = 0
+  }
+  get speaking() {
+    return this.ctx.currentTime >= this.started - 0.09 && this.ctx.currentTime < this.until
   }
   async say(parts, delay = 0) {
     const ctx = this.ctx
@@ -59,6 +64,7 @@ export class PublicAddress {
       const clips = await Promise.all(parts.map((p) => this.clip(p)))
       if (code !== this.serial || ctx.state === 'closed') return
       let at = ctx.currentTime + delay
+      this.started = at
       for (const clip of clips) {
         if (!clip) continue
         const source = ctx.createBufferSource()
@@ -68,13 +74,15 @@ export class PublicAddress {
         this.playing.push(source)
         at += clip.duration + 0.022
       }
+      if (at > this.started) this.until = at
     } catch {
       /* Unsupported audio codecs should never interrupt a train. */
     }
   }
-  update(s) {
+  update(s, distance = 1) {
+    this.bus.gain.setTargetAtTime(0.83 * distance, this.ctx.currentTime, 0.1)
     if (!s.announcements || s.away || (s.visit?.kind === 'departing' && !s.open)) {
-      if (this.playing.length) this.cancel()
+      if (this.playing.length || this.last) this.cancel()
       this.last = ''
       return
     }
@@ -92,7 +100,7 @@ export class PublicAddress {
         : s.remaining < Math.max(21, s.speed * 6.5)
           ? 'arrival'
           : 'next'
-    const key = state + station
+    const key = state + station + route
     if (this.last === key) return
     this.last = key
     if (state === 'stand') this.say(['stand'])

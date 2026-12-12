@@ -20,6 +20,7 @@ import {
   SteeringWheel,
   DoorOpen,
   DoorClosed,
+  Megaphone,
   CircleHelp,
   X,
   ShieldCheck,
@@ -43,6 +44,7 @@ const keys = [
   ['S / ↓', 'Brake one notch'],
   ['Space', 'Full brake'],
   ['D', 'Open or close doors'],
+  ['B', 'Sound the horn'],
   ['C', 'Change camera'],
   ['P', 'Pause or resume'],
   ['F / X', 'Walk / train front'],
@@ -295,7 +297,7 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
       const dt = Math.max(0, Math.min(0.35, (ms - prev) / 1000))
       prev = ms
       s.advance(dt)
-      audio.update(s)
+      audio.update(s, view.current.headX)
       view.current.update(dt)
       if (ms - last > 80) {
         repaint()
@@ -361,6 +363,7 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
           if (!walking) s.notch(-5)
         },
         KeyD: () => s.doors(),
+        KeyB: () => audio.horn(s),
         KeyP: () => {
           s.paused = !s.paused
           s.walker.stop()
@@ -434,6 +437,7 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
     cab: 'Take control',
     door: walker.outside ? 'Board train' : 'Step out',
     open: driver ? (s.open ? 'Close doors' : 'Open doors') : '',
+    horn: driver ? 'Sound horn' : '',
     lever: driver ? 'Drag lever' : '',
   }[hover]
   const modal = !!(s.paused || s.finished || help || error)
@@ -496,6 +500,7 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
               windowSeat(state.part === 'left' ? -1 : 1, view.current.windowAt)
             if (state.part === 'cab') takeControl()
             if (state.part === 'open' && driver) s.doors()
+            if (state.part === 'horn' && driver) audio.horn(s)
             if (state.part === 'lever' && driver) s.notch(0)
           }
           pointer.current = null
@@ -755,6 +760,14 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
               <button className={s.aligned ? 'illuminated' : ''} onClick={action(() => s.doors())}>
                 {s.open ? <DoorClosed size={17} /> : <DoorOpen size={17} />}
                 {s.open ? 'Close' : 'Open'} <kbd>D</kbd>
+              </button>
+              <button
+                className="hornButton"
+                aria-label="Sound horn"
+                title="Sound horn (B)"
+                onClick={() => audio.horn(s)}
+              >
+                <Megaphone size={16} />
               </button>
             </div>
           </section>

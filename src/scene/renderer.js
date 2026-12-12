@@ -447,6 +447,8 @@ export class View {
     const dy = Math.sin(pitch) + v * Math.cos(pitch)
     const dz = -front * Math.cos(yaw) + u * Math.sin(yaw)
     if (s.camera === 'Cab') {
+      const button = (2.247 - y) / dy
+      if (button > 0 && Math.hypot(x + button * dx - 0.818, z + button * dz - 0.393) < 0.059) return 'horn'
       const t = (0.249 - z) / dz
       const ax = x + dx * t,
         ay = y + dy * t

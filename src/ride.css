@@ -226,6 +226,15 @@
 .controls button:hover {
   background: #ffffff2b;
 }
+.controls button.hornButton {
+  flex: none;
+  width: 34px;
+}
+@media (max-width: 360px), (max-height: 520px) and (max-width: 708px) {
+  .controls button kbd {
+    display: none;
+  }
+}
 .controls button.illuminated {
   background: var(--gold);
   color: black;

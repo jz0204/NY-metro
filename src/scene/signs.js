@@ -521,6 +521,7 @@ export function cockpitLabels(view) {
   print('open', 'OPEN', 209)
   print('close', 'CLOSE', 239)
   print('doors', 'DOORS', 272)
+  print('horn', 'HORN', 254)
   print('power', 'POWER', 308)
   print('brake', 'BRAKE', 308)
   print('cabType', spec.model + '  /  ' + (p.direction === 'N' ? 'NORTH' : 'SOUTH'), 563)
