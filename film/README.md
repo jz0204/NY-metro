@@ -4,13 +4,15 @@ The trailer follows a Flushing-bound 7 from Grand Central. An original synth sco
 
 ## What is on screen
 
+The [30-second first look](../downloads/MetroSim-NYC-First-Look.mp4) uses the opening 24 seconds of the trailer and a new audio transition into its closing logo. It includes the map and the cinematic boarding sequence.
+
 - The map sequence and both first-person sequences with the HUD are captured in Chromium. They run the game against a single snapshot of the eight MTA feeds from December 11, 2026. The frame clock and controls are scripted in the capture process. The video is a recording and its traffic does not update on playback.
 - The cinematic shots use meshes, materials, signage and track alignments exported from an earlier build of this game. A separate offline ray tracer adds lighting, motion blur, reflections, staging and lens effects. The first-person browser simulation has its own real-time renderer. Some station architecture and controls have changed since the shoot.
 - The film has 780 rendered frames, 324 browser frames and 192 frames of full-screen motion graphics. The typography and color pass also run on the footage. The shot list and transitions are in `shots.py` and `edit.py`.
 
 ## Source archive
 
-`camera-inputs.tar.gz` freezes the scene buffers, two spoken samples, archived MTA traffic and the source version used for browser recording. It reuses the repository's textures, fonts, timetable, basemap and dependencies. Run `prepare.py` to verify the checksum and unpack it into a dedicated work directory. It is separate from all web builds. See [map data and license information](../public/map-data.md) and [source credits](../README.md#data-sources).
+`camera-inputs.tar.gz` freezes the scene buffers, two spoken samples, archived MTA traffic and the source version used for browser recording. The railway and city geometry at the time of filming are in `camera-railway.gz` and `camera-corridors.gz`. The recording uses the repository's textures, fonts, timetable, basemap and dependencies. Run `prepare.py` to verify the archive checksum and unpack it into a dedicated work directory. It is separate from all web builds. See [map data and license information](../public/map-data.md) and [source credits](../README.md#data-sources).
 
 `voices.py` and `announce.py` are optional voice production tools. Both use Kokoro-82M through `kokoro-onnx`, `onnxruntime`, `num2words` and `soundfile`. They expect the separately distributed `kokoro-v1.0.fp16.onnx` and `voices-v1.0.bin` in the working directory's `voice` folder. Rebuilding speech is unnecessary for the film. The game has a prebuilt announcement pack. Running `announce.py` replaces that pack.
 
@@ -49,6 +51,7 @@ python3 gameplay.py
 python3 film.py render
 python3 edit.py
 python3 edit.py --assemble --output ../downloads/MetroSim-NYC-Trailer.mp4
+python3 teaser.py --output ../downloads/MetroSim-NYC-First-Look.mp4
 ```
 
 Stop the recording server after `gameplay.py`. Use `METROSIM_ORIGIN` to select a different recording server. `capture.py preview` and `gameplay.py --scout` sample the browser shots. The diagnostics are injected by Playwright into the recording session only. `export.py` and `export.js` are the optional original mesh exporter. Use a separate work directory for new exports to preserve the production camera inputs.

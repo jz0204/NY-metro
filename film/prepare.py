@@ -21,6 +21,8 @@ with tarfile.open(archive, "r:gz") as f:
             raise ValueError(f"Unexpected entry {member.name}")
         where = movie if member.name.split("/")[0] in {"sets", "pass5", "voice"} else capture
         f.extract(member, where, filter="data")
+for name in ("corridors", "railway"):
+    shutil.copyfile(root / f"camera-{name}.gz", capture / "public" / f"{name}.gz")
 for file in (game / "public").rglob("*"):
     if file.is_file():
         out = capture / file.relative_to(game)
