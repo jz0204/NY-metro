@@ -1,6 +1,6 @@
 # MetroSim NYC
 
-**[Play MetroSim NYC in your browser](https://ny-metro.vercel.app/)**
+**[Play MetroSim NYC in your browser](https://nyc-metro.vercel.app/)**
 
 [![Watch the 54-second MetroSim NYC trailer](film/poster.jpg)](downloads/MetroSim-NYC-Trailer.mp4?raw=true)
 
@@ -94,7 +94,7 @@ To regenerate the eight commuter models and their texture atlas, install `script
 
 ### Deploy from GitHub to Vercel
 
-The Vercel project `ny-metro` is connected to `jz0204/NY-metro`. Push changes to `main` to update [the live game](https://ny-metro.vercel.app/). Check **Deployments** for the commit SHA and **Ready** status. Other branches can have their own preview URLs.
+The Vercel project `nyc-metro` is connected to `jz0204/NY-metro`. Push changes to `main` to update [the live game](https://nyc-metro.vercel.app/). Check **Deployments** for the commit SHA and **Ready** status. Other branches can have their own preview URLs.
 
 Vercel reads `vercel.json`, installs the locked dependencies and runs `npm run build:site`. Only `dist/site` is published. The browser requests live data directly from the MTA. No API keys or server functions are required. The standalone downloads and trailer remain on GitHub.
 
