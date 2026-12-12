@@ -1,6 +1,10 @@
 # MetroSim NYC trailer production
 
+[![Download the full 54-second film](poster.jpg)](../downloads/MetroSim-NYC-Trailer.mp4?raw=true)
+
 The trailer follows a Flushing-bound 7 from Grand Central. An original synth score, field of rail sounds, mechanical cues and two synthetic public-address voices accompany the journey. The cut runs for 54 seconds at 24 fps. The delivery format is H.264 High, 1920 × 1080, Rec. 709, with stereo AAC at 48 kHz.
+
+The [full trailer](../downloads/MetroSim-NYC-Trailer.mp4?raw=true) has a selectable English caption track. The [WebVTT captions](../downloads/MetroSim-NYC-Trailer.en.vtt) are also available for browser players.
 
 ## What is on screen
 
@@ -50,7 +54,9 @@ python3 capture.py
 python3 gameplay.py
 python3 film.py render
 python3 edit.py
-python3 edit.py --assemble --output ../downloads/MetroSim-NYC-Trailer.mp4
+python3 edit.py --assemble --output "$F/master/film.mp4"
+python3 caption.py "$F/master/film.mp4" ../downloads/MetroSim-NYC-Trailer.mp4
+python3 poster.py
 python3 teaser.py --output ../downloads/MetroSim-NYC-First-Look.mp4
 ```
 

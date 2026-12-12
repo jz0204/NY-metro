@@ -28,6 +28,7 @@ from graphics import (
 from grades import grade
 from shots import shots, total
 import argparse, cv2, functools, json, math, subprocess, time
+from shutil import move
 
 cv2.setNumThreads(1)
 W, H = 1920, 1080
@@ -291,7 +292,8 @@ def encode(path, end, limited=False):
         subprocess.run(base + ["-crf", "14"] + tail, check=True)
     if tmp.stat().st_size >= 94 * 1024**2 and not limited:
         print("Rendering size-constrained version")
-        tmp.replace(work / "high-rate.mp4")
+        # The output directory and the scratch area can be on different drives.
+        move(tmp, work / "high-rate.mp4")
         return encode(path, end, True)
     tmp.replace(path)
     print(path, path.stat().st_size, flush=True)

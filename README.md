@@ -1,10 +1,14 @@
 # MetroSim NYC
 
+[![Watch the 54-second MetroSim NYC trailer](film/poster.jpg)](downloads/MetroSim-NYC-Trailer.mp4?raw=true)
+
 Follow New York subway trains on a live map, walk the platforms, ride in the passenger car or drive from the cab. All playable views are first-person. MetroSim runs in a browser with WebGL 2 and Web Audio. A recent desktop browser with hardware acceleration gives the best image and frame rate.
 
 ## Play
 
-[Watch the 30-second first look](downloads/MetroSim-NYC-First-Look.mp4) · [Download the browser game](downloads/MetroSim-NYC.html) · [Film production files](film/)
+[Download the browser game](downloads/MetroSim-NYC.html?raw=true) · [Watch the trailer](downloads/MetroSim-NYC-Trailer.mp4?raw=true) · [English captions](downloads/MetroSim-NYC-Trailer.en.vtt) · [30-second first look](downloads/MetroSim-NYC-First-Look.mp4?raw=true)
+
+Open the downloaded HTML file in your browser to play. The [trailer](film/) combines captured browser gameplay with cinematic shots rendered offline from an earlier build.
 
 On the map, select a moving train, search for a station, or choose a service in **Lines**. The train list includes runs whose markers are hidden at the current zoom. If a line has no active trains, select it for a practice run.
 
