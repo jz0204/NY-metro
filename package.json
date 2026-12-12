@@ -1,5 +1,5 @@
 {
-  "name": "metrosim-nyc",
+  "name": "nyc-subway-simulator",
   "version": "1.0.0",
   "private": true,
   "type": "module",

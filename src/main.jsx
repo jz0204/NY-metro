@@ -790,7 +790,9 @@ function App({ data }) {
       <header>
         <button className="brand" title="Reset map" onClick={() => focusLine(null)}>
           <img src={asset('/mark.svg')} alt="" />
-          MetroSim <span>NYC</span>
+          <span>
+            NYC Subway <small>Simulator</small>
+          </span>
         </button>
         <nav>
           {[
@@ -986,7 +988,7 @@ function App({ data }) {
                     feeds: 'Traffic data',
                     layers: 'Map layers',
                     settings: 'Settings',
-                    about: 'About MetroSim',
+                    about: 'NYC Subway Simulator',
                   }[popup]
                 }
                 <Close onClick={() => pop('')} />
@@ -1037,7 +1039,7 @@ function App({ data }) {
                     </button>
                     <button className="row" onClick={() => pop('about')}>
                       <Info size={17} />
-                      About MetroSim
+                      About NYC Subway Simulator
                       <ChevronRight size={16} />
                     </button>
                   </>
@@ -1068,8 +1070,9 @@ function App({ data }) {
                 )}
                 {popup === 'about' && (
                   <>
+                    <p className="tagline">Every line. Every station. Your train.</p>
                     <p>
-                      Independent NYC subway simulator. Routes and service data from MTA New York City
+                      Independent simulation. Routes and service data from MTA New York City
                       Transit. Base schedule {data.info.feed_start_date} – {data.info.feed_end_date}.
                     </p>
                     <p>

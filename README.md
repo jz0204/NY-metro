@@ -1,10 +1,12 @@
-# MetroSim NYC
+# NYC Subway Simulator
 
-**[Play MetroSim NYC in your browser](https://nyc-metro.vercel.app/)**
+Every line. Every station. Your train.
 
-[![Watch the 54-second MetroSim NYC trailer](film/poster.jpg)](downloads/MetroSim-NYC-Trailer.mp4?raw=true)
+**[Play NYC Subway Simulator in your browser](https://nyc-subway-simulator.vercel.app/)**
 
-Follow New York subway trains on a live map, walk the platforms, ride in the passenger car or drive from the cab. All playable views are first-person. MetroSim runs in a browser with WebGL 2 and Web Audio. A recent desktop browser with hardware acceleration gives the best image and frame rate.
+[![Watch the 54-second NYC Subway Simulator trailer](film/poster.jpg)](downloads/MetroSim-NYC-Trailer.mp4?raw=true)
+
+Follow New York subway trains on a live map, walk the platforms, ride in the passenger car or drive from the cab. All playable views are first-person. The simulator runs in a browser with WebGL 2 and Web Audio. A recent desktop browser with hardware acceleration gives the best image and frame rate.
 
 ## Play
 
@@ -94,7 +96,7 @@ To regenerate the eight commuter models and their texture atlas, install `script
 
 ### Deploy from GitHub to Vercel
 
-The Vercel project `nyc-metro` is connected to `jz0204/NY-metro`. Push changes to `main` to update [the live game](https://nyc-metro.vercel.app/). Check **Deployments** for the commit SHA and **Ready** status. Other branches can have their own preview URLs.
+The Vercel project `nyc-subway-simulator` is connected to `jz0204/NY-metro`. Push changes to `main` to update [the live game](https://nyc-subway-simulator.vercel.app/). Check **Deployments** for the commit SHA and **Ready** status. Other branches can have their own preview URLs.
 
 Vercel reads `vercel.json`, installs the locked dependencies and runs `npm run build:site`. Only `dist/site` is published. The browser requests live data directly from the MTA. No API keys or server functions are required. The standalone downloads and trailer remain on GitHub.
 

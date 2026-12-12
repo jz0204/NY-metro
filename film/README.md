@@ -1,4 +1,4 @@
-# MetroSim NYC trailer production
+# NYC Subway Simulator trailer production
 
 [![Download the full 54-second film](poster.jpg)](../downloads/MetroSim-NYC-Trailer.mp4?raw=true)
 

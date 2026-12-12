@@ -86,7 +86,7 @@ def make_teaser(dest):
         "-movflags",
         "+faststart",
         "-metadata",
-        "title=MetroSim NYC | First Look",
+        "title=NYC Subway Simulator | First Look",
         "-metadata",
         "comment=Independent simulation. In-game map and cinematic first-person views.",
         "-c:a",

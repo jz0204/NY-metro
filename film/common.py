@@ -1,4 +1,4 @@
-"""Local production utilities for the MetroSim NYC trailer."""
+"""Local production utilities for the NYC Subway Simulator trailer."""
 
 from pathlib import Path
 import os

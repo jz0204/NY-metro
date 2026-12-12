@@ -256,6 +256,13 @@ def cursor(c, x, y, press=0):
 
 def map_art(img, t, pos):
     surf, c = canvas(img)
+    # Follow the header slide in capture.py on the archived map footage.
+    c.save()
+    c.translate(0, 90 * 1.09 * (power((t - 7.5 - 3.22) / 0.56, 4) - 1))
+    c.drawRect(rect(99, 6, 253, 75), ink(0x0E1117))
+    label(c, "NYC Subway", 106, 43, 31, 800, snow, 1, -0.045)
+    label(c, "SIMULATOR", 107, 68, 15, 730, gold, 1, 0.54)
+    c.restore()
     x, y, bx, by = pos
     q = t - 7.5
     if q < 1.15:
@@ -386,7 +393,7 @@ def fleet_graphic(t):
 
 
 def path_end(c, t, stay):
-    # Hand-drawn service ribbons join at the MetroSim mark.
+    # Hand-drawn service ribbons join at the train icon.
     for i, color in enumerate(palette):
         r = i - 2.5
         y = 503 + r * 13.652
@@ -438,18 +445,17 @@ def mark(t):
         c.drawRect(rect(0, 0, W, H), ink(0x090D15, fadeout))
         if u > 1.485:
             c.drawRect(rect(0, 0, W, H), ink(0x090D15, 1.0 - ease((u - 1.485) / 0.269)))
-    d = 178.0
-    font_size = 184.0
+    d = 148.0
+    font_size = 127.0
     wt = 796
     k = -0.041
     margin = 35.0
-    w = width("MetroSim", font_size, wt, k)
-    badge = 217.0
-    total = d + margin + w + 48 + badge
+    w = width("NYC Subway", font_size, wt, k)
+    total = d + margin + w + 30 + width("Simulator", font_size, wt, k)
     start = (W - total) * 0.5
     cx = mix(960, start + d / 2, move)
     cy = mix(503, 465, move)
-    dim = mix(0, 230, power((u - 0.207) / 0.733, 3.6)) - 52 * move
+    dim = mix(0, 230, power((u - 0.207) / 0.733, 3.6)) - (230 - d) * move
     dim += 5.4 * sin(sat((u - 0.454) / 0.577) * pi)
     if u < 1.28:
         glow(c, cx, cy, 276, gold, 0.28 * re)
@@ -461,17 +467,17 @@ def mark(t):
         c.save()
         c.clipRect(rect(cx + dim * 0.5 + 18, 341, 1596, 243))
         drift = (1.0 - move) * 193
-        label(c, "MetroSim", xx + drift, 531 + drift * 0.15, font_size, wt, snow, show, k)
-        bleft = xx + w + 48 + drift
+        baseline = 506 + drift * 0.15
+        label(c, "NYC Subway", xx + drift, baseline, font_size, wt, snow, show, k)
         op = s((u - 1.609) / 0.441)
-        c.drawRoundRect(rect(bleft, 401, badge, 129), 21, 21, line(0x687482, 3.6, op))
-        label(c, "NYC", bleft + badge * 0.5, 493, 75, 720, 0xC2CCD8, op, -0.028, 0.5)
+        label(c, "Simulator", xx + drift + w + 30, baseline, font_size, wt, gold, op, k)
         c.restore()
         b = power((u - 1.861) / 0.617)
-        label(c, "Play in your browser", W * 0.5, 682 + (1 - b) * 43, 47, 525, 0xD6DAE0, b, -0.026, 0.5)
+        label(c, "Every line. Every station. Your train.", W * 0.5, 647 + (1 - b) * 43, 48, 550, 0xD6DAE0, b, -0.026, 0.5)
         f = power((u - 2.18) / 0.625)
         for i, col in enumerate(palette):
-            dot(c, W * 0.5 + (i - 2.5) * 24, 764, 5.5 * f, col, f)
+            dot(c, W * 0.5 + (i - 2.5) * 24, 721, 5.5 * f, col, f)
+        label(c, "nyc-subway-simulator.vercel.app", W * 0.5, 814, 39, 600, snow, f, -0.018, 0.5)
     if opacity < 1:
         c.drawRect(rect(0, 0, W, H), ink(0x000000, 1 - opacity))
     return resolve(surf)

@@ -26,8 +26,8 @@ def poster(k=1116):
     icon(c, 166, 174, 98)
     for i, col in enumerate(palette):
         dot(c, 259 + i * 31, 174, 8.1, col)
-    label(c, "MetroSim", 105, 502, 176, 809, snow, 1, -0.058)
-    label(c, "NYC", 104, 668, 176, 809, gold, 1, -0.058)
+    label(c, "NYC Subway", 105, 490, 134, 809, snow, 1, -0.058)
+    label(c, "Simulator", 105, 646, 149, 809, gold, 1, -0.058)
     stripe(c, 119, 795, 519, 795, 2.5, 0x8FA1B0, 0.418)
     c.drawPath(path([(121, 865), (121, 910), (158, 887)]).close(), ink(gold))
     end = label(c, "Official trailer", 189, 903, 49, 660, snow, 1, -0.031)
