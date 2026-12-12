@@ -565,7 +565,7 @@ export function buildTrain(view, other = false, trail = false, active = 1) {
       }
       sidePanels(b, w, side, start, length - 0.109, old, newest, detail)
       b.group = 4
-      b.box(side * (w + 0.006), 3.094, 0.71, 0.02, 0.212, 0.738, 0xffffff, 0, 0.43, 'number')
+      b.box(side * (w + 0.006), 3.094, 0.71, 0.02, 0.212, 0.738, 0xffffff, 0, 0.43, 'number' + car)
       b.box(side * (w + 0.006), 1.721, 0.611, 0.022, 0.257, 0.446, 0xffffff, 0, 0.61, 'flag')
       b.box(side * (w + 0.006), 1.665, 1.272, 0.022, 0.269, 0.269, 0xffffff, 0, 0.37, 'logo')
     }

@@ -2,13 +2,14 @@ import { flatten, packedVertex, motionVertex, motionFragment, Visibility } from 
 import { sash, crown, tube } from './profiles'
 import { shading, skyLight, Lens } from './lighting'
 import { corridorAt } from '../railway'
+import { assignCars } from '../infrastructure'
 import { asset } from '../assets'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { point, clamp } from '../network'
 import { buildTrain } from './train'
 import { buildWorld, site } from './world'
-import { instruments, panelMonitor } from './signs'
+import { instruments, panelMonitor, refreshBoards } from './signs'
 
 // All scenery is specified in track coordinates: x to the right of the train,
 // y above the rail head, -z in the direction of travel. Bend the entire scene
@@ -208,6 +209,7 @@ export class View {
     this.scene = new T.Scene()
     this.scene.background = new T.Color(0x0a0c11)
     this.sim = operation
+    this.numbers = assignCars(data.survey?.inventory, operation.train, operation.spec)
     this.data = data
     this.offset = operation.p.rail ? operation.spec.total * 0.5 : 0
     this.uniforms = {
@@ -402,6 +404,7 @@ export class View {
       return 'seat'
   }
   update(dt) {
+    refreshBoards(this)
     const s = this.sim,
       { camera, uniforms: u } = this
     const { d, speed, spec } = s

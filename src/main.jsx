@@ -1,3 +1,4 @@
+import { connectInfrastructure } from './infrastructure'
 import { adjacentTrains, arrivalsAt } from './tracking'
 import { asset } from './assets'
 import React, { useEffect, useRef, useState, lazy, Suspense } from 'react'
@@ -426,7 +427,13 @@ function App({ data }) {
   const [muted, setMuted] = useState(false)
   const [volume, setVolume] = useState(0.6)
   const [fullscreen, full] = useState(false)
-  const [layers, setLayers] = useState({ trains: true, stations: true, labels: true, streets: true })
+  const [layers, setLayers] = useState({
+    trains: true,
+    stations: true,
+    labels: true,
+    streets: true,
+    tracks: true,
+  })
   const [scale, setScale] = useState([500, 56])
   const [following, follow] = useState(false)
   const search = useRef(),
@@ -590,6 +597,7 @@ function App({ data }) {
       chosen = demoTrain(route, route.stops.indexOf(stationId), at)
     }
     if (session) audio.stop()
+    touched.current = true
     if (!muted) audio.start(volume)
     const traffic = adjacentTrains(trains, chosen.p)
     pop('')
@@ -619,7 +627,14 @@ function App({ data }) {
         <Ride
           key={session.at}
           {...{ data, session, metric, volumeBtn, trafficState, time, enter }}
-          leave={() => {
+          leave={(stationId) => {
+            if (typeof stationId === 'string' && data.stops[stationId]) {
+              setFilter(null)
+              switchPage('station', stationId)
+              viewport.current.k = Math.max(1.6, viewport.current.k || 0)
+              const [_, x, y] = data.stops[stationId]
+              Object.assign(viewport.current, { x, y })
+            }
             audio.stop()
             setSession(null)
           }}
@@ -751,6 +766,24 @@ function App({ data }) {
               <LocateFixed />
             </IconButton>
           </div>
+          {data.survey && train && (
+            <div className="panel">
+              <IconButton
+                title="Track detail"
+                onClick={() => {
+                  const m = map.current
+                  const [x, y] = point(train.p, stateAt(train, now()).d)
+                  const close = m.view.k > 1
+                  setLayers((l) => ({ ...l, tracks: true }))
+                  m.focus(x, y, close ? 0.223 : 4.16)
+                  m.follow = true
+                  follow(true)
+                }}
+              >
+                <TrainTrack />
+              </IconButton>
+            </div>
+          )}
           <div className="panel wide">
             <IconButton
               title={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
@@ -811,7 +844,7 @@ function App({ data }) {
                 {popup === 'layers' &&
                   Object.entries(layers).map(([key, v]) => (
                     <Toggle key={key} checked={v} onClick={() => setLayers({ ...layers, [key]: !v })}>
-                      {key[0].toUpperCase() + key.slice(1)}
+                      {key === 'tracks' ? 'Tracks and entrances' : key[0].toUpperCase() + key.slice(1)}
                     </Toggle>
                   ))}
                 {popup === 'settings' && (
@@ -922,8 +955,13 @@ Promise.all([
   unzip('/network.gz'),
   unzip('/railway.gz').catch(() => null),
   unzip('/corridors.gz').catch(() => null),
+  unzip('/survey.gz').catch(() => null),
 ])
-  .then(([raw, survey, corridors]) => root.render(<App data={prepare({ ...raw, corridors }, survey)} />))
+  .then(([raw, railway, corridors, survey]) => {
+    const data = prepare({ ...raw, corridors, survey }, railway)
+    connectInfrastructure(data)
+    root.render(<App data={data} />)
+  })
   .catch(() =>
     root.render(
       <div className="loading">

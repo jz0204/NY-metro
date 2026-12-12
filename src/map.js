@@ -1,3 +1,4 @@
+import { TrackMap, drawConsist } from './infrastructure.js'
 import { color, family, bullet, ink, point, stateAt, now, clamp, unzip } from './network.js'
 
 export function project(lng, lat) {
@@ -179,6 +180,7 @@ export class MetroMap {
     this.data = data
     this.events = events
     this.rails = makeRails(data)
+    if (data.survey) this.physical = new TrackMap(data.survey)
     this.stations = Object.entries(data.stops)
     this.dpr = Math.min(window.devicePixelRatio || 1, 2)
     this.view = viewport
@@ -339,7 +341,7 @@ export class MetroMap {
   }
   zoom(by, x = this.w / 2 + this.space * 0.46, y = this.h / 2) {
     const v = this.view,
-      k = clamp(v.k * by, 0.023, 1.5)
+      k = clamp(v.k * by, 0.023, this.physical ? 16 : 1.5)
     this.pan((x - this.w / 2) * (1 / v.k - 1 / k), (y - this.h / 2) * (1 / v.k - 1 / k))
     v.k = k
   }
@@ -401,13 +403,16 @@ export class MetroMap {
       }
     }
     c.lineJoin = c.lineCap = 'round'
-    const width = clamp(3.5 + k * 5, 2.5, 7) * clamp(k * 10, 0.46, 1)
+    const detail = this.physical && layers.tracks !== false ? clamp((k - 0.82) / 1.43, 0, 1) : 0
+    if (detail) this.physical.draw(c, k, detail, layers.stations)
+    const width =
+      clamp(3.5 + k * 5, 2.5, 7) * clamp(k * 10, 0.46, 1) * (1 - 0.79 * detail) + detail * k * 0.156
     const lines = Object.keys(this.rails).sort(
       (a, b) => Number(inFilter(filter, a)) - Number(inFilter(filter, b)),
     )
     for (const pass of [0, 1]) {
       for (const l of lines) {
-        c.globalAlpha = inFilter(filter, l) ? 1 : 0.16
+        c.globalAlpha = (inFilter(filter, l) ? 1 : 0.16) * (1 - detail * (pass ? 0.52 : 0.92))
         c.strokeStyle = pass ? color(l) : '#0a111b'
         c.lineWidth = (width + (pass ? 0 : 2.3)) / k
         c.stroke(this.rails[l])
@@ -419,15 +424,16 @@ export class MetroMap {
       path.moveTo(...train.p.path[0])
       for (const xy of train.p.path) path.lineTo(...xy)
       c.strokeStyle = color(train.p.line)
-      c.shadowBlur = 11
+      c.shadowBlur = 11 - detail * 7
       c.shadowColor = c.strokeStyle
-      c.lineWidth = (width + 2) / k
+      c.lineWidth = (width + 2 - detail) / k
+      c.globalAlpha = 1 - detail * 0.27
       c.stroke(path)
     }
     c.restore()
     c.lineJoin = 'round'
     this.stationHits = []
-    const used = []
+    const used = detail > 0.31 && layers.stations ? this.physical.exits(this, c, k) : []
     const inside = (x, y) => x >= -15 && y >= -15 && x <= w + 15 && y <= h + 15
     const free = (x, y, r, t = 9) =>
       !used.some(([a, b, u, v]) => Math.abs(x - a) < r + u && Math.abs(y - b) < t + v)
@@ -512,7 +518,7 @@ export class MetroMap {
           stationName(p, p.name, 1)
       }
     }
-    const meters = [50, 100, 200, 500, 1000, 2000, 5000].find((d) => (d * k) / 1.81 >= 44) || 5000
+    const meters = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((d) => (d * k) / 1.81 >= 44) || 5000
     this.events.scale(meters, (meters * k) / 1.81)
   }
   drawTraffic() {
@@ -532,6 +538,18 @@ export class MetroMap {
     const coords = (t) => {
       const [xx, yy, a] = this.position(t, time)
       return [...this.pos(xx, yy), a]
+    }
+    if (this.physical && this.view.k > 1.03 && layers.tracks !== false) {
+      if (layers.trains)
+        for (const t of trains) {
+          if (t.id === train?.id || !inFilter(filter, t.p.line)) continue
+          const distance = stateAt(t, time).d
+          const [x, y] = this.pos(...point(t.p, distance)),
+            radius = this.view.k * 66
+          if (x < -radius || x > w + radius || y < -radius || y > h + radius) continue
+          drawConsist(this, c, t, distance, false)
+        }
+      if (train) drawConsist(this, c, train, this.opts.simulation?.d ?? stateAt(train, time).d, true)
     }
     const chosen = train && coords(train)
     if (chosen) used.push(chosen)
@@ -611,7 +629,7 @@ export class MetroMap {
     if (hover) {
       const s =
         typeof hover.item === 'string'
-          ? this.data.stops[hover.item][0]
+          ? (hover.description ?? this.data.stops[hover.item][0])
           : bullet(hover.item.p.line) + '  →  ' + hover.item.p.dest
       c.font = '600 13px Inter'
       const width = c.measureText(s).width + 24,

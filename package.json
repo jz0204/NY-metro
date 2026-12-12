@@ -11,7 +11,7 @@
     "test": "node --test",
     "data": "python3 scripts/network.py && node scripts/basemap.mjs",
     "standalone": "node scripts/standalone.mjs",
-    "survey": "python3 scripts/osm.py && python3 scripts/railway.py && python3 scripts/cityscape.py",
+    "survey": "python3 scripts/osm.py && python3 scripts/railway.py && python3 scripts/cityscape.py && python3 scripts/infrastructure.py",
     "package": "npm run build:site && npm run standalone && node scripts/package.mjs"
   },
   "dependencies": {

@@ -19,17 +19,24 @@ function coordinate(line, d) {
   const k = (d - a[0]) / (b[0] - a[0] || 1)
   return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
 }
-function route([path, platforms, profile, relation, guide = []]) {
+function route([path, platforms, profile, relation, guide = []], survey) {
   let d = 0
   const line = path.map(([x, y], i) => {
     if (i) d += Math.hypot(x - path[i - 1][0], y - path[i - 1][1]) * scale
     return [d, x, y]
   })
-  return { line, platforms, profile, relation, guide }
+  // Apply only close, parallel survey matches to original vertices. Keep the
+  // original chainage when locating stations and track feature transitions.
+  const [segments = [], shifts = []] = survey?.corrections?.[relation] ?? []
+  for (const [i, x, y] of shifts) {
+    line[i][1] += x / 100
+    line[i][2] += y / 100
+  }
+  return { line, platforms, profile, relation, guide, segments }
 }
 
 export function connectRailway(data, survey) {
-  const network = survey.alignments.map(route)
+  const network = survey.alignments.map((r) => route(r, data.survey))
   data.stationInfo = survey.info
   for (const p of data.patterns) {
     const matches = survey.patterns[p.shape]
@@ -38,7 +45,8 @@ export function connectRailway(data, survey) {
       indices = [],
       platforms = [],
       profile = [],
-      guide = []
+      guide = [],
+      references = []
     let start = 0
     for (let j = 0; j < matches.length; j++) {
       const [id, from, to] = matches[j]
@@ -85,10 +93,15 @@ export function connectRailway(data, survey) {
         const d = start + Math.max(0, at - a)
         guide.push([d, { at: d, kind, name, track, limit, level }])
       }
+      for (let i = before(r.segments, a); i < r.segments.length && r.segments[i][0] < b; i++) {
+        const [pos, index] = r.segments[i]
+        const track = index < 0 ? null : data.survey.tracks[index][0]
+        if (track !== references.at(-1)?.[1]) references.push([start + Math.max(pos - a, 0), track])
+      }
       start += b - a
     }
     p.indices = indices
-    p.rail = { platforms, profile, guide }
+    p.rail = { platforms, profile, guide, references }
     p.path = path
   }
 }
@@ -130,4 +143,9 @@ export function speedCurve(p, d, cruise) {
     v = Math.min(v, Math.sqrt(target * target + gap * 1.46))
   }
   return v
+}
+
+export function trackReference(p, d) {
+  const records = p.rail?.references
+  return records?.length ? records[before(records, d)][1] : null
 }

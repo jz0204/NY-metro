@@ -1,4 +1,5 @@
 import { color, bullet, ink, mph } from '../network'
+import { stationDisplay } from '../connections'
 
 function fill(ctx, x, y, w, h, col) {
   ctx.fillStyle = col
@@ -58,34 +59,13 @@ export function trainSigns(view) {
     text(c, 'New York City', 128, 170, 26, '#fff', 'center')
     text(c, 'Subway', 128, 198, 26, '#fff', 'center')
   })
-  view.paint('number', 512, 128, (c) => {
-    fill(c, 0, 0, 512, 128, '#1a1a1c')
-    const first = {
-      R62: 1301,
-      R62A: 1651,
-      R68: 2500,
-      R68A: 5001,
-      R46: 5482,
-      R142: 6301,
-      R142A: 7591,
-      R143: 8101,
-      R160: 8653,
-      R179: 3010,
-      R188: 7811,
-      R211A: 4060,
-      R211S: 100,
-    }
-    const index = Array.from(view.sim.train.id).reduce((i, a) => i + a.charCodeAt(0), 0) % 51
-    text(
-      c,
-      String((first[view.sim.spec.model] ?? 7001) + index).padStart(4, '0'),
-      256,
-      69,
-      124,
-      '#fff',
-      'center',
-    )
-  })
+  for (let car = 0; car < view.sim.spec.cars; car++) {
+    const number = view.numbers?.[car] ?? 7811 + car
+    view.paint('number' + car, 512, 128, (c) => {
+      fill(c, 0, 0, 512, 128, '#17191b')
+      text(c, String(number), 256, 69, 124, '#fff', 'center')
+    })
+  }
   view.paint('caution', 768, 96, (c) => {
     fill(c, 0, 0, 768, 96, '#141414')
     text(c, 'Do not lean on door', 384, 50, 61, '#fff', 'center')
@@ -275,6 +255,46 @@ export function instruments(view) {
   }
 }
 
+function renderBoard(c, w, h, rows) {
+  fill(c, 0, 0, w, h, '#07090b')
+  fill(c, 18, 13, w - 36, 62, '#24292e')
+  text(c, 'Next trains', 45, 46, 38, '#f0f1ee')
+  text(c, 'New York City Subway', w - 43, 46, 34, '#e1e3e6', 'right')
+  rows.forEach(([line, dest, eta, source], index) => {
+    const y = 141 + index * 118
+    badge(c, line, 87, y, 46)
+    text(c, dest, 168, y, 68, '#ffc672', 'left', 872, 'monospace')
+    text(c, eta, w - 247, y, 66, '#ffc672', 'right', 246, 'monospace')
+    text(c, source, w - 44, y, 39, source === 'Live' ? '#8ae2a2' : '#d4d7d7', 'right', 189)
+  })
+  fill(c, 32, 198, w - 64, 2, '#505150')
+  if (rows.length < 2) text(c, 'Stand back from the platform edge', 45, 264, 51, '#fae9b7')
+  for (let x = 0; x < w; x += 6) fill(c, x, 81, 1, h - 87, '#06080b4a')
+  for (let y = 81; y < h - 8; y += 6) fill(c, 0, y, w, 1, '#06080b4a')
+}
+
+export function refreshBoards(view) {
+  if (!view.boards?.size) return
+  const s = view.sim,
+    wall = Date.now() / 1000
+  const state = [s.i, s.aligned, s.open, Math.floor(wall / 4), s.departures?.wall].join()
+  if (view.boardState === state) return
+  view.boardState = state
+  for (const [id, last] of view.boards) {
+    const index = s.p.stops.indexOf(id)
+    if (index < 0 || Math.abs(s.p.dist[index] - s.d) > 620) continue
+    const rows = stationDisplay(s, id, wall)
+    const signature = JSON.stringify(rows)
+    if (last === signature) continue
+    const tex = view.images.get('countdown' + id)
+    const canvas = tex.image
+    renderBoard(canvas.getContext('2d'), canvas.width, canvas.height, rows)
+    tex.needsUpdate = true
+    view.boards.set(id, signature)
+    view.dirty = true
+  }
+}
+
 // Platform wayfinding is laid out from station metadata, including transfers
 // between the different lines of a complex.
 export function wayfinding(view, id) {
@@ -334,17 +354,10 @@ export function wayfinding(view, id) {
       }
   })
   const board = view.paint('countdown' + id, 1536, 338, (c, w, h) => {
-    fill(c, 0, 0, w, h, '#080a0c')
-    fill(c, 19, 17, w - 38, 62, '#262c30')
-    text(c, 'Train service', 48, 47, 38, '#dddddb')
-    text(c, 'New York City Subway', w - 45, 48, 36, '#eee', 'right')
-    badge(c, p.line, 113, 168, 61)
-    text(c, p.dest, 218, 166, 84, '#ffc56c', 'left', 1150, 'monospace')
-    text(c, '→', w - 122, 163, 88, '#ffc56c', 'center')
-    fill(c, 29, 250, w - 58, 2, '#535452')
-    text(c, 'Stand back from the platform edge', 44, 293, 43, '#f6e1af')
-    for (let x = 0; x < w; x += 6) fill(c, x, 89, 1, 148, '#06080b7a')
-    for (let y = 89; y < 237; y += 6) fill(c, 0, y, w, 1, '#06080b7a')
+    const rows = stationDisplay(view.sim, id, Date.now() / 1000)
+    view.boards ??= new Map()
+    view.boards.set(id, JSON.stringify(rows))
+    renderBoard(c, w, h, rows)
   })
   const art = view.paint('cityGuide', 768, 1080, (c, w, h) => {
     fill(c, 0, 0, w, h, '#e4e4d7')

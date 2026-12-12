@@ -6,8 +6,10 @@ Follow New York subway trains on a live map, walk the platforms, ride in the pas
 
 On the map, select a moving train, search for a station, or choose a service in **Lines**. The train list includes runs whose markers are hidden at the current zoom. If a line has no active trains, select it for a practice run.
 
+- **Track detail** zooms in on the selected train. Follow individual cars along the route, see mapped platforms, or select an entrance to inspect its station. Toggle the tracks and entrances layer in **Map layers**.
 - **Ride** boards at the estimated position of the selected train. The simulator operates it. Choose **Drive** to take over.
 - **Walk** starts on the platform at the selected stop with the doors held open. Explore the platform, go up or down the stairs to the fare gates, inspect the train from the platform, or walk through an open doorway. The train waits for you. You can board a different car.
+- **Transfer** shows the next available departure in each direction at this station complex. Choose a service to start on its platform, including a connecting line or the opposite direction. The walk between platforms is skipped. Practice runs are available when a service has no reported departures.
 - **Drive** puts you at the controls. Close the doors, wait for the interlock, and move the combined lever toward power. Return to coast or move into brake to slow down. Open the doors within 7 metres of the stop marker. Brake assist is on by default. Switch it off in the controls menu to handle the full approach.
 - **Onboard map** shows your run and nearby traffic. Select a station for departures or another train to switch runs.
 - The **?** menu has control help, announcements, brake assist, mode switching and a station reset. Tap the time multiplier to cycle through 1×, 2× and 4×. The graphics setting on the main map offers high detail and a lower-cost renderer.
@@ -19,6 +21,7 @@ On the map, select a moving train, search for a station, or choose a service in 
 | L | Toggle free mouse look in supported desktop browsers |
 | E | Board, step out, hold at the next stop or exit at the fare gates |
 | V | Sit or stand in the passenger car |
+| T | Open or close transfers while on the platform or in the mezzanine |
 | C / F | Switch between cab and passenger / walk |
 | X | Stand near the front of a stopped train with open doors |
 | W or ↑ / S or ↓ | In the cab, increase or decrease power and brake by one notch |
@@ -52,7 +55,7 @@ The app polls eight feeds every 20 seconds. The data menu shows feed ages. **Mix
 
 Boarding starts a local simulation. At regular speed, passenger mode adjusts its pace to updated MTA predictions when the selected trip and stops still match. The nearby traffic map continues following the feeds when you take control, pause or advance time. Your own run can diverge. Approaching trains on compatible tracks are based on shared stops and directional service patterns.
 
-The bundled MTA schedule includes 29 service IDs, including express variants, shuttles and Staten Island Railway. Its 496 parent stop IDs count some platforms in a station complex separately. The 261 patterns use directional track alignments at approximately real-world horizontal scale. Trains, lights, platforms, tunnels, stairs and building exteriors are reconstructed in 3D. These are representative environments. Platform layouts, vertical grades, signals, clearances and station finishes can differ from reality. Public feeds do not identify individual car sets. The equipment and consist length are selected by service. Train card images are illustrations. The sounds and PA voices are synthesized.
+The bundled MTA schedule includes 29 service IDs, including express variants, shuttles and Staten Island Railway. Its 496 parent stop IDs count some platforms in a station complex separately. The 261 patterns use directional track alignments at approximately real-world horizontal scale. Trains, lights, platforms, tunnels, stairs and building exteriors are reconstructed in 3D. These are representative environments. Platform layouts, vertical grades, signals, clearances and station finishes can differ from reality. Public feeds do not identify individual car sets. The equipment and consist length are selected by service. Representative car numbers come from the in-service fleet roster where available. The MTA track code in the cab is a geometric match to a public centerline. It cannot confirm which track a particular train is using. Train card images are illustrations. The sounds and PA voices are synthesized.
 
 This independent project is for simulation. Consult the [MTA](https://www.mta.info/) for travel information.
 
@@ -60,10 +63,12 @@ This independent project is for simulation. Consult the [MTA](https://www.mta.in
 
 - [MTA static feeds](https://www.mta.info/developers) supply routes, stops, service calendars, alignments and times. This build includes the base schedule for November 1, 2026 through May 15, 2027. Outside this range weekday and weekend patterns still provide simulation traffic.
 - [MTA Subway Stations](https://data.ny.gov/Transportation/MTA-Subway-Stations/39hk-dx4f) provides station structures, divisions, complexes and wayfinding.
+- [MTA Subway Track Line Reference System](https://data.ny.gov/d/dyuj-5if7) supplies 1,857 track geometries, split into 1,919 pieces. The game applies small horizontal adjustments to closely matching route segments. Staten Island uses OpenStreetMap tracks.
+- [Station entrances and exits](https://data.ny.gov/d/i9wp-a4ja) and the [MTA fleet roster](https://data.ny.gov/d/kir5-i9xt) supply map markers and in-service car numbers.
 - [MTA realtime feeds](https://api.mta.info/) supply vehicle and trip updates.
 - [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [BBBike](https://download.bbbike.org/osm/bbbike/NewYork/) and [OpenFreeMap](https://openfreemap.org/) supply tracks, building outlines, streets and shorelines. See [map data and licensing](public/map-data.md).
 - Announcements are rendered offline using [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) with synthetic voices. The game includes no official MTA recordings.
 
 ### Regenerate the optional datasets
 
-The project already includes the compiled files. To rebuild them, install curl and Python 3, install `scripts/requirements.txt` in a virtual environment, then run `npm run data` and `npm run survey`. Data downloads are cached in `.cache/`. Move cached inputs aside to get fresh source releases. Service changes may require updates to the directional track matches. Review the generated data and run tests before packaging.
+The project already includes the compiled files. To rebuild them, install curl, Python 3 and GDAL with `ogr2ogr` and OpenFileGDB support, install `scripts/requirements.txt` in a virtual environment, then run `npm run data` and `npm run survey`. Data downloads are cached in `.cache/`. Move cached inputs aside to get fresh source releases. Service changes may require updates to the directional track matches. Review the generated data and run tests before packaging.

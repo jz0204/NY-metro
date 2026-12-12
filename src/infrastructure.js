@@ -1,0 +1,213 @@
+import { point, color, clamp } from './network.js'
+import { vehicleSpec } from './operation.js'
+
+export function connectInfrastructure(data) {
+  const survey = data.survey
+  if (!survey) return
+  const nearby = (survey.byStation = {})
+  const transfers = (survey.transferStops = {})
+  for (const stops of Object.values(survey.complexes)) {
+    const inService = stops.filter((id) => data.stops[id])
+    for (const id of inService) transfers[id] = inService
+  }
+  for (const exit of survey.entrances) {
+    for (const id of exit[3]) (nearby[id] ??= []).push(exit)
+  }
+}
+
+function path(c, points) {
+  c.moveTo(...points[0])
+  for (let i = 1; i < points.length; i++) c.lineTo(...points[i])
+}
+export class TrackMap {
+  constructor(survey) {
+    this.paths = new Path2D()
+    this.platforms = new Path2D()
+    this.entrances = survey.entrances
+    for (const [, line] of survey.tracks) path(this.paths, line)
+    for (const line of survey.platforms) {
+      path(this.platforms, line)
+      this.platforms.closePath()
+    }
+  }
+  draw(c, k, density, stations) {
+    c.save()
+    c.globalAlpha = density
+    c.lineWidth = Math.max(1.28 / k, 0.868)
+    c.strokeStyle = '#8091a6'
+    c.stroke(this.paths)
+    if (k > 2.41) {
+      c.globalAlpha = density * clamp((k - 2.41) * 0.49, 0, 1)
+      c.lineWidth = 0.548
+      c.strokeStyle = '#162333'
+      c.stroke(this.paths)
+      c.setLineDash([0.108, 0.29])
+      c.lineWidth = 1.124
+      c.strokeStyle = '#94a4b95c'
+      c.stroke(this.paths)
+      c.setLineDash([])
+    }
+    if (stations) {
+      c.globalAlpha = density * 0.93
+      c.fillStyle = '#586e7d'
+      c.fill(this.platforms)
+      c.lineWidth = 1.41 / k
+      c.strokeStyle = '#d4c59a'
+      c.stroke(this.platforms)
+    }
+    c.restore()
+  }
+  exits(map, c, k) {
+    const used = []
+    const size = clamp(6.5 + 0.777 * k, 7.5, 12)
+    c.save()
+    for (const [xx, yy, kind, ids, access] of this.entrances) {
+      const [x, y] = map.pos(xx, yy)
+      if (x < -14 || y < -14 || x > map.w + 14 || y > map.h + 14) continue
+      if (used.some(([a, b]) => Math.hypot(x - a, y - b) < size * 2)) continue
+      const active = map.opts.train?.p.stops.find((id) => ids.includes(id))
+      const target = active || ids.find((id) => map.data.stops[id])
+      if (!target) continue
+      map.stationHits.push({
+        x,
+        y,
+        r: size + 5,
+        item: target,
+        description: kind + ' · ' + map.data.stops[target][0],
+      })
+      used.push([x, y])
+      c.save()
+      c.translate(x, y)
+      c.scale(size / 10, size / 10)
+      c.fillStyle = access === 1 ? '#19483e' : '#10232d'
+      c.strokeStyle = access === 2 ? '#f5a878' : '#84f2c7'
+      c.lineWidth = 1.35
+      c.beginPath()
+      c.roundRect(-10, -10, 20, 20, 4)
+      c.fill()
+      c.stroke()
+      c.strokeStyle = '#ebfcf8'
+      c.lineWidth = 1.6
+      c.beginPath()
+      if (kind === 'Elevator') {
+        c.moveTo(-5, -1)
+        c.lineTo(-2.5, -4)
+        c.lineTo(0, -1)
+        c.moveTo(-2.5, -4)
+        c.lineTo(-2.5, 4)
+        c.moveTo(5, 1)
+        c.lineTo(2.5, 4)
+        c.lineTo(0, 1)
+        c.moveTo(2.5, 4)
+        c.lineTo(2.5, -4)
+      } else {
+        c.moveTo(-6, 5)
+        c.lineTo(-3, 5)
+        c.lineTo(-3, 1.5)
+        c.lineTo(0, 1.5)
+        c.lineTo(0, -2)
+        c.lineTo(3, -2)
+        c.lineTo(3, -5)
+        c.lineTo(6, -5)
+      }
+      c.stroke()
+      c.restore()
+    }
+    c.restore()
+    return used.map(([x, y]) => [x, y, size + 3, size + 3])
+  }
+}
+
+// Draw the full length of the train at street scale. Each car spans its own
+// chord on bends. The map's original marker remains centred on the consist.
+export function drawConsist(map, c, t, d, selected) {
+  const { p } = t
+  const { width, length, cars } = vehicleSpec(p.line)
+  const k = map.view.k
+  const beam = (width * k) / 1.81
+  const col = color(p.line)
+  const at = (d) => map.pos(...point(p, d))
+  let a = at(d - 0.5 * cars * length)
+  c.save()
+  c.globalAlpha = clamp((k - 1.03) / 1.38, 0, 1)
+  for (let i = 1; i <= cars; i++) {
+    const b = at(d + (i - cars * 0.5) * length)
+    const x = (a[0] + b[0]) * 0.5,
+      y = (a[1] + b[1]) * 0.5
+    const span = Math.hypot(a[0] - b[0], a[1] - b[1])
+    if (x > -span && x < map.w + span && y > -span && y < map.h + span) {
+      c.save()
+      c.translate(x, y)
+      c.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]))
+      const w = span - Math.max(0.234 * k, 1.33)
+      c.beginPath()
+      c.roundRect(-w * 0.5, -beam * 0.5, w, beam, Math.min(3, 0.24 * beam))
+      c.lineWidth = selected ? 1.5 : 1
+      c.strokeStyle = selected ? '#fcfcff' : '#c3d6e9'
+      c.fillStyle = col
+      c.fill()
+      c.stroke()
+      if (beam > 4.31) {
+        c.fillStyle = '#0c132fad'
+        for (let j of [-0.26, 0.26]) c.fillRect(j * w - w * 0.071, -beam * 0.28, w * 0.142, beam * 0.56)
+        c.fillStyle = '#d3e2fc7a'
+        c.fillRect(-0.053 * w, -beam * 0.37, 0.106 * w, beam * 0.74)
+        if (i === cars) {
+          c.fillStyle = '#fff8c3'
+          c.fillRect(0.386 * w, -0.347 * beam, 0.078 * w, 0.69 * beam)
+        }
+      }
+      c.restore()
+      for (let j = 0; j < Math.max(1, Math.ceil(span / 16)); j++) {
+        const f = (j + 0.5) / Math.ceil(span / 16)
+        map.hits.push({
+          x: a[0] + f * (b[0] - a[0]),
+          y: a[1] + f * (b[1] - a[1]),
+          r: Math.max(9, beam * 0.62),
+          item: t,
+        })
+      }
+    }
+    a = b
+  }
+  c.restore()
+}
+
+export function assignCars(inventory, train, spec) {
+  // The fleet file records car numbers and A/B assignments. GTFS-RT does
+  // not publish the individual car IDs on a trip, so choose a stable sample.
+  const rows = inventory?.[spec.model] ?? []
+  const stock = rows.map((n) => n >> 1)
+  const fallback = {
+    R62: 1301,
+    R62A: 1651,
+    R68: 2500,
+    R68A: 5001,
+    R46: 5482,
+    R142: 6301,
+    R142A: 7591,
+    R143: 8101,
+    R160: 8653,
+    R179: 3010,
+    R188: 7811,
+    R211A: 4060,
+    R211S: 100,
+  }
+  let seed = 1
+  for (const a of train.id) seed = (Math.imul(seed, 31) + a.charCodeAt(0)) >>> 0
+  if (stock.length < spec.cars) {
+    const first = (fallback[spec.model] ?? 7000) + spec.cars * (seed % 5)
+    return Array.from({ length: spec.cars }, (_, i) => first + i)
+  }
+  let starts = [],
+    leads = []
+  for (let i = 0; i <= stock.length - spec.cars; i++) {
+    if (rows[i] & 1) {
+      leads.push(i)
+      if (stock[i + spec.cars - 1] - stock[i] === spec.cars - 1) starts.push(i)
+    }
+  }
+  const choices = starts.length ? starts : leads
+  const i = choices[seed % choices.length] ?? 0
+  return stock.slice(i, i + spec.cars)
+}

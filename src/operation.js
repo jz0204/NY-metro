@@ -56,7 +56,11 @@ export class Operation {
   // snapshot if time compression or a reset takes us away from real time.
   updateTraffic(trains, wall) {
     this.baseline = wall
-    if (Math.abs(this.clock - wall) > 40) return
+    this.departures = { trains, wall }
+    if (Math.abs(this.clock - wall) > 40) {
+      this.report = null
+      return
+    }
     this.traffic = adjacentTrains(trains, this.p)
     this.report = trains.find((t) => t.live && t.id === this.train.id) ?? null
     if (this.following && this.open && this.dwell > 3.5 && !this.hold) {

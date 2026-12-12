@@ -6,6 +6,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Shuffle,
   UserRound,
   Footprints,
   Radio,
@@ -27,6 +28,8 @@ import {
 } from 'lucide-react'
 import { Badge, IconButton } from './main'
 import TripMap from './TripMap'
+import Transfer from './Transfer'
+import { trackReference } from './railway'
 import { color, mph, title } from './network'
 import { audio } from './sound'
 import { Operation } from './operation'
@@ -56,6 +59,7 @@ const walkKeys = [
   ['L', 'Free look with mouse'],
   ['E', 'Board or step out'],
   ['V', 'Sit or stand up'],
+  ['T', 'Transfers at this station'],
   ['F / X', 'Walk / train front'],
   ['M', 'Onboard map'],
   ['H', 'Show or hide HUD'],
@@ -130,6 +134,7 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
   const [, refresh] = useState(0)
   const [locked, setLocked] = useState(false)
   const [mapOpen, toggleMap] = useState(false)
+  const [transfers, showTransfers] = useState(false)
   const [help, showHelp] = useState(false)
   const [camerasOpen, pickCamera] = useState(false)
   const [error, setError] = useState('')
@@ -209,9 +214,17 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
     if (!driver) s.switchMode()
     changeCamera('Cab')
   }
+  const transfer = (open) => {
+    if (!walker.outside) return
+    s.paused = open
+    walker.stop()
+    toggleMap(false)
+    pickCamera(false)
+    showTransfers(open)
+  }
   const cross = () => {
     if (walker.atExit) {
-      leave()
+      leave(s.p.stops[s.i])
       return
     }
     if (walker.outside) walker.board()
@@ -281,13 +294,18 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
           unlock()
           return
         }
-        if (help) {
+        if (transfers) transfer(false)
+        else if (help) {
           showHelp(false)
           s.paused = false
         } else if (s.paused) s.paused = false
         else if (camerasOpen) pickCamera(false)
         else if (mapOpen) toggleMap(false)
         else leave()
+        return
+      }
+      if (transfers) {
+        if (e.code === 'KeyT' && !e.repeat) transfer(false)
         return
       }
       if (s.finished || error || help) return
@@ -311,6 +329,7 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
           s.walker.stop()
         },
         KeyE: cross,
+        KeyT: () => transfer(true),
         KeyX: platform,
         KeyV: () => {
           if (walking) stand()
@@ -338,6 +357,7 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
     return () => window.removeEventListener('keydown', handle)
   })
   const section = s.section
+  const reference = trackReference(s.p, s.d + s.spec.total * 0.5)
   const limit = section?.limit ?? null
   const limitHere = limit && Math.round(limit * (metric ? 1.609344 : 1))
   const unit = metric ? 'km/h' : 'mph'
@@ -442,10 +462,14 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
         </button>
       )}
       {walking && !modal && <Stick walker={walker} />}
-      {!modal && !walking && section && (section.name || limitHere || section.track) && (
+      {!modal && !walking && section && (section.name || limitHere || section.track || reference) && (
         <div className="railGuide glass">
           {section.name && <span>{section.name}</span>}
-          {section.track && <span>Track {section.track}</span>}
+          {reference ? (
+            <span title="Matched MTA track">{reference}</span>
+          ) : (
+            section.track && <span>Track {section.track}</span>
+          )}
           {!!limitHere && (
             <strong className={speed > limitHere ? 'fast' : ''} title="Mapped speed limit">
               {limitHere} <small>{unit}</small>
@@ -602,10 +626,15 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
                 <kbd>E</kbd>
               </button>
               {walker.outside ? (
-                <button onClick={platform}>
-                  <Footprints />
-                  Train front
-                </button>
+                <>
+                  <button className="transferButton" title="Transfers (T)" onClick={() => transfer(true)}>
+                    <Shuffle /> Transfer
+                  </button>
+                  <button className="frontButton" title="Train front (X)" onClick={platform}>
+                    <Footprints />
+                    Train front
+                  </button>
+                </>
               ) : (
                 <button className="illuminated" onClick={action(takeControl)}>
                   <SteeringWheel />
@@ -660,7 +689,17 @@ export default function Ride({ data, session, leave, metric, volumeBtn, trafficS
           </div>
         )}
       </div>
-      {modal && (
+      {transfers && (
+        <Transfer
+          data={data}
+          trains={trafficState.trains}
+          time={time}
+          s={s}
+          enter={enter}
+          close={() => transfer(false)}
+        />
+      )}
+      {modal && !transfers && (
         <div className="modal">
           <section className="panel">
             <div className="paneltitle">

@@ -27,7 +27,7 @@ function add(path, mime) {
   assets[path] = 'data:' + mime + ';base64,' + readFileSync('public' + path).toString('base64')
 }
 add('/mark.svg', 'image/svg+xml')
-for (const name of ['city', 'outer', 'network', 'railway', 'corridors'])
+for (const name of ['city', 'outer', 'network', 'railway', 'corridors', 'survey'])
   add('/' + name + '.gz', 'application/octet-stream')
 add('/announcements.bin', 'application/octet-stream')
 for (const file of readdirSync('public/img')) add('/img/' + file, 'image/webp')
